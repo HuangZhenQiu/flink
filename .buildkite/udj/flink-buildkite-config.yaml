@@ -1,0 +1,30 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+version: 1.0
+
+uown: 599a0003-d204-4d09-b761-01282d486482 # Java Developer Experience
+
+# [Optional] - A docker image that the UDJ runs inside. The base-image property should specify an uber artifactory or kraken image.
+# When not specified, the UDJ will use the default docker image for the repository.
+# See the "Default Docker Image" section below for more details.
+docker:
+  base-image: docker-all.artifactory.uber.internal:5922/uber-usi/athena-flink-jar-release-image:bkt1-produ-1675993367-67fa3
+  shell: true
+
+command: "./release-jars.sh"
+
+timeout_in_minutes: 60
