@@ -36,6 +36,8 @@ import java.time.Duration;
 import java.util.UUID;
 
 import static org.apache.flink.core.testutils.FlinkAssertions.assertThatFuture;
+import static org.apache.flink.kubernetes.utils.Constants.LABEL_CONFIGMAP_TYPE_HIGH_AVAILABILITY;
+import static org.apache.flink.kubernetes.utils.Constants.LABEL_CONFIGMAP_TYPE_KEY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -230,6 +232,39 @@ class KubernetesLeaderElectorITCase {
             assertThatFuture(leadershipCallbackHandler.waitForRevokeLeaderAsync())
                     .as("There should be a leadership lost event being received eventually.")
                     .eventuallySucceeds();
+        }
+    }
+
+    @Test
+    void testClusterConfigMapLabelsAreSet() throws Exception {
+        final Configuration configuration = kubernetesExtension.getConfiguration();
+
+        final TestingLeaderCallbackHandler leaderCallbackHandler =
+                new TestingLeaderCallbackHandler(UUID.randomUUID().toString());
+        final KubernetesLeaderElectionConfiguration leaderConfig =
+                new KubernetesLeaderElectionConfiguration(
+                        configMapName, leaderCallbackHandler.getLockIdentity(), configuration);
+
+        try (FlinkKubeClient kubeClient =
+                kubeClientFactory.fromConfiguration(configuration, "testing")) {
+            final KubernetesLeaderElector leaderElector =
+                    kubeClient.createLeaderElector(leaderConfig, leaderCallbackHandler);
+            try {
+                leaderElector.run();
+
+                TestingLeaderCallbackHandler.waitUntilNewLeaderAppears();
+
+                assertThat(kubeClient.getConfigMap(configMapName))
+                        .hasValueSatisfying(
+                                configMap ->
+                                        assertThat(configMap.getLabels())
+                                                .hasSize(3)
+                                                .containsEntry(
+                                                        LABEL_CONFIGMAP_TYPE_KEY,
+                                                        LABEL_CONFIGMAP_TYPE_HIGH_AVAILABILITY));
+            } finally {
+                leaderElector.stop();
+            }
         }
     }
 }
