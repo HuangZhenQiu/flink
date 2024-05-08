@@ -33,9 +33,7 @@
     "ng-zorro-antd": "^14.1.1",
     "rxjs": "^7.5.7",
     "tslib": "^2.0.0",
-    "zone.js": "~0.11.4"
-  },
-  "devDependencies": {
+    "zone.js": "~0.11.4",
     "@angular-devkit/build-angular": "^14.2.6",
     "@angular-eslint/builder": "14.1.2",
     "@angular-eslint/eslint-plugin": "14.1.2",
@@ -80,6 +78,8 @@
     "stylelint-prettier": "^2.0.0",
     "ts-node": "^10.4.0",
     "typescript": "~4.8.4"
+  },
+  "devDependencies": {
   },
   "lint-staged": {
     "**/*.{ts,html}": [
