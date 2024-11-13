@@ -1,0 +1,6 @@
+{
+  "conduit_uri": "https://code.uberinternal.com/",
+  "history.immutable": false,
+  "git.default-relative-commit": "origin/uber-flink-1.18.0.4-uber-release",
+  "arc.land.onto.default": "origin/uber-flink-1.18.0.4-uber-release"
+}
