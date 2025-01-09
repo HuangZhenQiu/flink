@@ -19,24 +19,18 @@
 package org.apache.flink.runtime.scheduler.adaptive;
 
 import org.apache.flink.api.common.JobStatus;
-import org.apache.flink.core.testutils.CompletedScheduledFuture;
 import org.apache.flink.runtime.JobException;
 import org.apache.flink.runtime.client.JobExecutionException;
 import org.apache.flink.runtime.executiongraph.ExecutionGraph;
 import org.apache.flink.runtime.failure.FailureEnricherUtils;
 import org.apache.flink.runtime.scheduler.ExecutionGraphHandler;
 import org.apache.flink.runtime.scheduler.OperatorCoordinatorHandler;
-import org.apache.flink.runtime.scheduler.exceptionhistory.ExceptionHistoryEntry;
-import org.apache.flink.runtime.scheduler.exceptionhistory.RootExceptionHistoryEntry;
 import org.apache.flink.util.TestLogger;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ScheduledFuture;
-import java.util.function.Consumer;
 
 import static org.apache.flink.runtime.scheduler.adaptive.WaitingForResourcesTest.assertNonNull;
 import static org.hamcrest.CoreMatchers.is;
@@ -141,59 +135,5 @@ public class RestartingTest extends TestLogger {
     public Restarting createRestartingState(MockRestartingContext ctx)
             throws JobException, JobExecutionException {
         return createRestartingState(ctx, new StateTrackingMockExecutionGraph());
-    }
-
-    private static class MockRestartingContext extends MockStateWithExecutionGraphContext
-            implements Restarting.Context {
-
-        private final StateValidator<ExecutingTest.CancellingArguments> cancellingStateValidator =
-                new StateValidator<>("Cancelling");
-
-        private final StateValidator<Void> waitingForResourcesStateValidator =
-                new StateValidator<>("WaitingForResources");
-
-        public void setExpectCancelling(Consumer<ExecutingTest.CancellingArguments> asserter) {
-            cancellingStateValidator.expectInput(asserter);
-        }
-
-        public void setExpectWaitingForResources() {
-            waitingForResourcesStateValidator.expectInput((none) -> {});
-        }
-
-        @Override
-        public void goToCanceling(
-                ExecutionGraph executionGraph,
-                ExecutionGraphHandler executionGraphHandler,
-                OperatorCoordinatorHandler operatorCoordinatorHandler,
-                List<ExceptionHistoryEntry> failureCollection) {
-            cancellingStateValidator.validateInput(
-                    new ExecutingTest.CancellingArguments(
-                            executionGraph, executionGraphHandler, operatorCoordinatorHandler));
-            hadStateTransition = true;
-        }
-
-        @Override
-        public void archiveFailure(RootExceptionHistoryEntry failure) {}
-
-        @Override
-        public void goToWaitingForResources(ExecutionGraph previousExecutionGraph) {
-            waitingForResourcesStateValidator.validateInput(null);
-            hadStateTransition = true;
-        }
-
-        @Override
-        public ScheduledFuture<?> runIfState(State expectedState, Runnable action, Duration delay) {
-            if (!hadStateTransition) {
-                action.run();
-            }
-            return CompletedScheduledFuture.create(null);
-        }
-
-        @Override
-        public void close() throws Exception {
-            super.close();
-            cancellingStateValidator.close();
-            waitingForResourcesStateValidator.close();
-        }
     }
 }
