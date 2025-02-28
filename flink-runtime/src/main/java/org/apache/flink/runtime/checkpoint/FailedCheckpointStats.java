@@ -41,6 +41,9 @@ public class FailedCheckpointStats extends PendingCheckpointStats {
     /** Optional failure message. */
     @Nullable private final String failureMsg;
 
+    /** Optional failure reason. */
+    @Nullable private final CheckpointFailureReason reason;
+
     /**
      * Creates a tracker for a failed checkpoint.
      *
@@ -91,6 +94,10 @@ public class FailedCheckpointStats extends PendingCheckpointStats {
                 latestAcknowledgedSubtask);
         checkArgument(numAcknowledgedSubtasks >= 0, "Negative number of ACKs");
         this.failureTimestamp = failureTimestamp;
+        this.reason =
+                (cause instanceof CheckpointException)
+                        ? ((CheckpointException) cause).getCheckpointFailureReason()
+                        : null;
         this.failureMsg = cause != null ? cause.getMessage() : null;
     }
 
@@ -112,6 +119,15 @@ public class FailedCheckpointStats extends PendingCheckpointStats {
      */
     public long getFailureTimestamp() {
         return failureTimestamp;
+    }
+
+    /**
+     * Returns the reason of failure when this checkpoint failed.
+     *
+     * @return Failure reason of the checkpoint.
+     */
+    public CheckpointFailureReason getReason() {
+        return reason;
     }
 
     /**

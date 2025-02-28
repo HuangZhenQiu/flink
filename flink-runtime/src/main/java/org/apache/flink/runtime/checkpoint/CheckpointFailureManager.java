@@ -48,6 +48,7 @@ public class CheckpointFailureManager {
     private final int tolerableCpFailureNumber;
     private final FailJobCallback failureCallback;
     private final AtomicInteger continuousFailureCounter;
+    private final AtomicInteger ociFailureCounter;
     private final Set<Long> countedCheckpointIds;
     private long lastSucceededCheckpointId = Long.MIN_VALUE;
 
@@ -58,6 +59,7 @@ public class CheckpointFailureManager {
                         + "it must be greater than or equal to 0 .");
         this.tolerableCpFailureNumber = tolerableCpFailureNumber;
         this.continuousFailureCounter = new AtomicInteger(0);
+        this.ociFailureCounter = new AtomicInteger(0);
         this.failureCallback = checkNotNull(failureCallback);
         this.countedCheckpointIds = ConcurrentHashMap.newKeySet();
     }
@@ -250,10 +252,15 @@ public class CheckpointFailureManager {
             case CHECKPOINT_DECLINED:
             case CHECKPOINT_EXPIRED:
             case FINALIZE_CHECKPOINT_FAILURE:
+            case OCI_CHECKPOINT_FAILURE:
                 // we should make sure one checkpoint only be counted once
                 if (checkpointId == UNKNOWN_CHECKPOINT_ID
                         || countedCheckpointIds.add(checkpointId)) {
                     continuousFailureCounter.incrementAndGet();
+
+                    if (reason.equals(CheckpointFailureReason.OCI_CHECKPOINT_FAILURE)) {
+                        ociFailureCounter.incrementAndGet();
+                    }
                 }
 
                 break;
@@ -279,6 +286,7 @@ public class CheckpointFailureManager {
 
     private void clearCount() {
         continuousFailureCounter.set(0);
+        ociFailureCounter.set(0);
         countedCheckpointIds.clear();
     }
 

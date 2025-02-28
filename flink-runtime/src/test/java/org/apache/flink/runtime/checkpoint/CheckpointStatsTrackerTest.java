@@ -137,7 +137,7 @@ public class CheckpointStatsTrackerTest {
                                 CheckpointRetentionPolicy.NEVER_RETAIN_AFTER_TERMINATION),
                         vertexToDop);
 
-        tracker.reportFailedCheckpoint(failed.toFailedCheckpoint(12, null));
+        tracker.reportFailedCheckpoint(failed.toFailedCheckpoint(13, null));
 
         // Completed savepoint
         PendingCheckpointStats savepoint =
@@ -314,8 +314,10 @@ public class CheckpointStatsTrackerTest {
                                         .LATEST_COMPLETED_CHECKPOINT_PERSISTED_DATA_METRIC,
                                 CheckpointStatsTracker
                                         .LATEST_COMPLETED_CHECKPOINT_EXTERNAL_PATH_METRIC,
-                                CheckpointStatsTracker.LATEST_COMPLETED_CHECKPOINT_ID_METRIC)));
-        assertEquals(12, registeredGaugeNames.size());
+                                CheckpointStatsTracker.LATEST_COMPLETED_CHECKPOINT_ID_METRIC,
+                                CheckpointStatsTracker
+                                        .NUMBER_OF_FAILED_CHECKPOINTS_CAUSED_BY_OCI_METRIC)));
+        assertEquals(13, registeredGaugeNames.size());
     }
 
     /**
@@ -346,7 +348,7 @@ public class CheckpointStatsTrackerTest {
         CheckpointStatsTracker stats = new CheckpointStatsTracker(0, metricGroup);
 
         // Make sure to adjust this test if metrics are added/removed
-        assertEquals(12, registeredGauges.size());
+        assertEquals(13, registeredGauges.size());
 
         // Check initial values
         Gauge<Long> numCheckpoints =
@@ -364,6 +366,12 @@ public class CheckpointStatsTrackerTest {
                 (Gauge<Long>)
                         registeredGauges.get(
                                 CheckpointStatsTracker.NUMBER_OF_FAILED_CHECKPOINTS_METRIC);
+        Gauge<Long> numFailedCheckpointsByOCI =
+                (Gauge<Long>)
+                        registeredGauges.get(
+                                CheckpointStatsTracker
+                                        .NUMBER_OF_FAILED_CHECKPOINTS_CAUSED_BY_OCI_METRIC);
+
         Gauge<Long> latestRestoreTimestamp =
                 (Gauge<Long>)
                         registeredGauges.get(
@@ -405,6 +413,8 @@ public class CheckpointStatsTrackerTest {
         assertEquals(Integer.valueOf(0), numInProgressCheckpoints.getValue());
         assertEquals(Long.valueOf(0), numCompletedCheckpoints.getValue());
         assertEquals(Long.valueOf(0), numFailedCheckpoints.getValue());
+        assertEquals(Long.valueOf(0), numFailedCheckpointsByOCI.getValue());
+
         assertEquals(Long.valueOf(-1), latestRestoreTimestamp.getValue());
         assertEquals(Long.valueOf(-1), latestCompletedSize.getValue());
         assertEquals(Long.valueOf(-1), latestCompletedFullSize.getValue());
@@ -427,6 +437,7 @@ public class CheckpointStatsTrackerTest {
         assertEquals(Integer.valueOf(1), numInProgressCheckpoints.getValue());
         assertEquals(Long.valueOf(0), numCompletedCheckpoints.getValue());
         assertEquals(Long.valueOf(0), numFailedCheckpoints.getValue());
+        assertEquals(Long.valueOf(0), numFailedCheckpointsByOCI.getValue());
 
         long ackTimestamp = 11231230L;
         long checkpointedSize = 123L;
@@ -518,10 +529,39 @@ public class CheckpointStatsTrackerTest {
 
         thirdPending.reportSubtaskStats(jobVertexID, subtaskStats);
         stats.reportCompletedCheckpoint(thirdPending.toCompletedCheckpointStats(null));
+
+        assertEquals(Long.valueOf(3), numCheckpoints.getValue());
+        assertEquals(Integer.valueOf(0), numInProgressCheckpoints.getValue());
+        assertEquals(Long.valueOf(2), numCompletedCheckpoints.getValue());
+        assertEquals(Long.valueOf(1), numFailedCheckpoints.getValue());
+        assertEquals(Long.valueOf(0), numFailedCheckpointsByOCI.getValue());
         assertEquals(Long.valueOf(2), latestCompletedId.getValue());
 
         // Verify external path is "n/a", because internal checkpoint won't generate external path.
         assertEquals("n/a", latestCompletedExternalPath.getValue());
+
+        // Check failed due to OCI
+        PendingCheckpointStats fourthPending =
+                stats.reportPendingCheckpoint(
+                        3,
+                        11,
+                        CheckpointProperties.forCheckpoint(
+                                CheckpointRetentionPolicy.NEVER_RETAIN_AFTER_TERMINATION),
+                        singletonMap(jobVertexID, 1));
+
+        failureTimestamp = 1233123L;
+        stats.reportFailedCheckpoint(
+                nextPending.toFailedCheckpoint(
+                        failureTimestamp,
+                        new CheckpointException(CheckpointFailureReason.OCI_CHECKPOINT_FAILURE)));
+        // Verify updated
+        assertEquals(Long.valueOf(4), numCheckpoints.getValue());
+        assertEquals(Integer.valueOf(0), numInProgressCheckpoints.getValue());
+        assertEquals(Long.valueOf(2), numCompletedCheckpoints.getValue());
+        assertEquals(Long.valueOf(2), numFailedCheckpoints.getValue());
+        assertEquals(Long.valueOf(1), numFailedCheckpointsByOCI.getValue()); // one failed now
+        // one failed now
+        assertEquals(Long.valueOf(2), latestCompletedId.getValue());
     }
 
     // ------------------------------------------------------------------------

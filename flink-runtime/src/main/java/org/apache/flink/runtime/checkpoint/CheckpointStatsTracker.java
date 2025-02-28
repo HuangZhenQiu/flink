@@ -250,6 +250,10 @@ public class CheckpointStatsTracker {
         statsReadWriteLock.lock();
         try {
             counts.incrementFailedCheckpoints();
+            if (failed.getReason() != null
+                    && failed.getReason().equals(CheckpointFailureReason.OCI_CHECKPOINT_FAILURE)) {
+                counts.incrementFailedCheckpointsCausedByOCI();
+            }
             history.replacePendingCheckpointById(failed);
 
             dirty = true;
@@ -349,6 +353,10 @@ public class CheckpointStatsTracker {
     static final String NUMBER_OF_FAILED_CHECKPOINTS_METRIC = "numberOfFailedCheckpoints";
 
     @VisibleForTesting
+    static final String NUMBER_OF_FAILED_CHECKPOINTS_CAUSED_BY_OCI_METRIC =
+            "numberOfFailedCheckpointsCausedByOCI";
+
+    @VisibleForTesting
     static final String LATEST_RESTORED_CHECKPOINT_TIMESTAMP_METRIC =
             "lastCheckpointRestoreTimestamp";
 
@@ -388,6 +396,9 @@ public class CheckpointStatsTracker {
         metricGroup.gauge(
                 NUMBER_OF_COMPLETED_CHECKPOINTS_METRIC, new CompletedCheckpointsCounter());
         metricGroup.gauge(NUMBER_OF_FAILED_CHECKPOINTS_METRIC, new FailedCheckpointsCounter());
+        metricGroup.gauge(
+                NUMBER_OF_FAILED_CHECKPOINTS_CAUSED_BY_OCI_METRIC,
+                new FailedOCICheckpointCounter());
         metricGroup.gauge(
                 LATEST_RESTORED_CHECKPOINT_TIMESTAMP_METRIC,
                 new LatestRestoredCheckpointTimestampGauge());
@@ -437,6 +448,13 @@ public class CheckpointStatsTracker {
         @Override
         public Long getValue() {
             return counts.getNumberOfFailedCheckpoints();
+        }
+    }
+
+    private class FailedOCICheckpointCounter implements Gauge<Long> {
+        @Override
+        public Long getValue() {
+            return counts.getNumberOfFailedCheckpointsCausedByOCI();
         }
     }
 

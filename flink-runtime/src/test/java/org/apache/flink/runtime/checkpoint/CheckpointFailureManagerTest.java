@@ -117,8 +117,8 @@ class CheckpointFailureManagerTest extends TestLogger {
         }
 
         // IO_EXCEPTION, CHECKPOINT_DECLINED, FINALIZE_CHECKPOINT_FAILURE, CHECKPOINT_EXPIRED and
-        // CHECKPOINT_ASYNC_EXCEPTION
-        assertThat(callback.getInvokeCounter()).isEqualTo(5);
+        // CHECKPOINT_ASYNC_EXCEPTION, OCI_CHECKPOINT_FAILURE
+        assertThat(callback.getInvokeCounter()).isEqualTo(6);
     }
 
     @Test

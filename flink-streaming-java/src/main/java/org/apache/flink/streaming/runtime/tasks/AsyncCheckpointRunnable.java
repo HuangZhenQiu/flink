@@ -29,6 +29,7 @@ import org.apache.flink.runtime.execution.Environment;
 import org.apache.flink.runtime.jobgraph.OperatorID;
 import org.apache.flink.runtime.taskmanager.AsyncExceptionHandler;
 import org.apache.flink.runtime.taskmanager.AsynchronousException;
+import org.apache.flink.runtime.throwable.ThrowableClassifier;
 import org.apache.flink.streaming.api.operators.OperatorSnapshotFinalizer;
 import org.apache.flink.streaming.api.operators.OperatorSnapshotFutures;
 import org.apache.flink.util.ExceptionUtils;
@@ -316,6 +317,12 @@ final class AsyncCheckpointRunnable implements Runnable, Closeable {
                                 underlyingCheckpointException
                                         .map(exception -> exception.getCheckpointFailureReason())
                                         .orElse(CheckpointFailureReason.CHECKPOINT_ASYNC_EXCEPTION);
+
+                        // Make sure we identify the OCI related issues and report the right reason.
+                        if (ThrowableClassifier.isOCIException(e)) {
+                            reportedFailureReason = CheckpointFailureReason.OCI_CHECKPOINT_FAILURE;
+                        }
+
                         taskEnvironment.declineCheckpoint(
                                 checkpointMetaData.getCheckpointId(),
                                 new CheckpointException(

@@ -121,12 +121,14 @@ public class CheckpointStatsCountsTest {
 
         counts.incrementInProgressCheckpoints();
         counts.incrementFailedCheckpoints();
+        counts.incrementFailedCheckpointsCausedByOCI();
 
         long restored = counts.getNumberOfRestoredCheckpoints();
         long total = counts.getTotalNumberOfCheckpoints();
         long inProgress = counts.getNumberOfInProgressCheckpoints();
         long completed = counts.getNumberOfCompletedCheckpoints();
         long failed = counts.getNumberOfFailedCheckpoints();
+        long failedByOCI = counts.getNumberOfFailedCheckpointsCausedByOCI();
 
         CheckpointStatsCounts snapshot = counts.createSnapshot();
         assertEquals(restored, snapshot.getNumberOfRestoredCheckpoints());
@@ -134,6 +136,7 @@ public class CheckpointStatsCountsTest {
         assertEquals(inProgress, snapshot.getNumberOfInProgressCheckpoints());
         assertEquals(completed, snapshot.getNumberOfCompletedCheckpoints());
         assertEquals(failed, snapshot.getNumberOfFailedCheckpoints());
+        assertEquals(failedByOCI, snapshot.getNumberOfFailedCheckpointsCausedByOCI());
 
         // Update the original
         counts.incrementRestoredCheckpoints();
@@ -144,11 +147,13 @@ public class CheckpointStatsCountsTest {
 
         counts.incrementInProgressCheckpoints();
         counts.incrementFailedCheckpoints();
+        counts.incrementFailedCheckpointsCausedByOCI();
 
         assertEquals(restored, snapshot.getNumberOfRestoredCheckpoints());
         assertEquals(total, snapshot.getTotalNumberOfCheckpoints());
         assertEquals(inProgress, snapshot.getNumberOfInProgressCheckpoints());
         assertEquals(completed, snapshot.getNumberOfCompletedCheckpoints());
         assertEquals(failed, snapshot.getNumberOfFailedCheckpoints());
+        assertEquals(failedByOCI, snapshot.getNumberOfFailedCheckpointsCausedByOCI());
     }
 }

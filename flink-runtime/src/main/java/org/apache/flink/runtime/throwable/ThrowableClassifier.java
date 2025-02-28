@@ -22,6 +22,7 @@ import java.util.Optional;
 
 /** Helper class, given a exception do the classification. */
 public class ThrowableClassifier {
+    private static final String OCI_EXCEPTION_PREFIX = "com.oracle.bmc";
 
     /**
      * Classify the exceptions by extracting the {@link ThrowableType} from a potential {@link
@@ -35,6 +36,24 @@ public class ThrowableClassifier {
         final ThrowableAnnotation annotation =
                 cause.getClass().getAnnotation(ThrowableAnnotation.class);
         return annotation == null ? ThrowableType.RecoverableError : annotation.value();
+    }
+
+    /**
+     * Classify the exception to see whether it contains OCI related exception in exception stack.
+     *
+     * @param cause the {@link Throwable} to classify.
+     * @return whether it is an OCI related exception
+     */
+    public static boolean isOCIException(Throwable cause) {
+        if (cause == null) {
+            return false;
+        }
+
+        if (cause.getClass().getCanonicalName().contains(OCI_EXCEPTION_PREFIX)) {
+            return true;
+        }
+
+        return isOCIException(cause.getCause());
     }
 
     /**

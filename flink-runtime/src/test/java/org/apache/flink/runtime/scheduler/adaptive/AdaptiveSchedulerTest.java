@@ -654,7 +654,6 @@ public class AdaptiveSchedulerTest {
                                 failureCollection);
 
                         startingStateFuture.complete(scheduler.getState());
-
                     });
 
             assertThat(startingStateFuture.get()).isInstanceOf(Restarting.class);

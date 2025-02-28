@@ -1336,6 +1336,7 @@ public class Task
                         .handle(
                                 (triggerResult, exception) -> {
                                     if (exception != null || !triggerResult) {
+
                                         declineCheckpoint(
                                                 checkpointID,
                                                 CheckpointFailureReason.TASK_FAILURE,

@@ -74,7 +74,9 @@ public enum CheckpointFailureReason {
 
     FINALIZE_CHECKPOINT_FAILURE(false, "Failure to finalize checkpoint."),
 
-    TRIGGER_CHECKPOINT_FAILURE(false, "Trigger checkpoint failure.");
+    TRIGGER_CHECKPOINT_FAILURE(false, "Trigger checkpoint failure."),
+
+    OCI_CHECKPOINT_FAILURE(false, "OCI caused failure of snapshot files to remote storage.");
 
     // ------------------------------------------------------------------------
 
