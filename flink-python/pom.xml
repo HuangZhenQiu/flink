@@ -35,7 +35,7 @@ under the License.
 
 	<properties>
 		<arrow.version>5.0.0</arrow.version>
-		<kafka.version>3.2.3</kafka.version>
+		<kafka.version>2.9.41-${scala.binary.version}-uber</kafka.version>
 		<surefire.module.config><!--
 			CommonTestUtils#setEnv
 			-->--add-opens=java.base/java.util=ALL-UNNAMED <!--
