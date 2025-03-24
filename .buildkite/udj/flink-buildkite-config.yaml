@@ -22,9 +22,9 @@ uown: 599a0003-d204-4d09-b761-01282d486482 # Java Developer Experience
 # When not specified, the UDJ will use the default docker image for the repository.
 # See the "Default Docker Image" section below for more details.
 docker:
-  base-image: docker-all.artifactory.uber.internal:5922/uber-usi/athena-flink-jar-release-image:bkt1-produ-1675993367-67fa3
+  base-image: docker-all.artifactory.uber.internal:5922/uber-usi/athena-flink-jar-release-image:bkt1-produ-1742323918-8595d
   shell: true
 
 command: "./release-jars.sh"
 
-timeout_in_minutes: 60
+timeout_in_minutes: 600
