@@ -69,6 +69,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -82,6 +83,7 @@ import static org.apache.flink.configuration.description.TextElement.text;
 import static org.apache.flink.contrib.streaming.state.RocksDBConfigurableOptions.RESTORE_OVERLAP_FRACTION_THRESHOLD;
 import static org.apache.flink.contrib.streaming.state.RocksDBConfigurableOptions.WRITE_BATCH_SIZE;
 import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CHECKPOINT_TRANSFER_THREAD_NUM;
+import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CHECKPOINT_UPLOAD_JITTER;
 import static org.apache.flink.contrib.streaming.state.RocksDBOptions.TIMER_SERVICE_FACTORY;
 import static org.apache.flink.util.Preconditions.checkArgument;
 import static org.apache.flink.util.Preconditions.checkNotNull;
@@ -139,6 +141,9 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
 
     /** This determines if incremental checkpointing is enabled. */
     private final TernaryBoolean enableIncrementalCheckpointing;
+
+    /** During of checkpoint upload jitter. */
+    private Duration checkpointUploadJitter;
 
     /** Thread number used to transfer (download and upload) state, default value: 1. */
     private int numberOfTransferThreads;
@@ -209,6 +214,7 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
         this.writeBatchSize = UNDEFINED_WRITE_BATCH_SIZE;
         this.overlapFractionThreshold = UNDEFINED_OVERLAP_FRACTION_THRESHOLD;
         this.rocksDBMemoryFactory = RocksDBMemoryFactory.DEFAULT;
+        this.checkpointUploadJitter = CHECKPOINT_UPLOAD_JITTER.defaultValue();
     }
 
     /**
@@ -247,6 +253,8 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
         } else {
             this.priorityQueueStateType = original.priorityQueueStateType;
         }
+
+        this.checkpointUploadJitter = config.get(CHECKPOINT_UPLOAD_JITTER);
 
         // configure local directories
         if (original.localRocksDbDirectories != null) {
@@ -508,6 +516,7 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
                         .setNumberOfTransferingThreads(getNumberOfTransferThreads())
                         .setNativeMetricOptions(
                                 resourceContainer.getMemoryWatcherOptions(nativeMetricOptions))
+                        .setCheckpointUploadJitter(checkpointUploadJitter)
                         .setWriteBatchSize(getWriteBatchSize())
                         .setOverlapFractionThreshold(getOverlapFractionThreshold());
         return builder.build();

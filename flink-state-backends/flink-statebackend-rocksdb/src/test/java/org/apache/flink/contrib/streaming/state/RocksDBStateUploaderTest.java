@@ -49,6 +49,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CHECKPOINT_UPLOAD_JITTER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -91,7 +92,8 @@ public class RocksDBStateUploaderTest extends TestLogger {
 
         List<Path> filePaths = new ArrayList<>(1);
         filePaths.add(file.toPath());
-        try (RocksDBStateUploader rocksDBStateUploader = new RocksDBStateUploader(5)) {
+        try (RocksDBStateUploader rocksDBStateUploader =
+                new RocksDBStateUploader(5, CHECKPOINT_UPLOAD_JITTER.defaultValue())) {
             assertThatThrownBy(
                             () ->
                                     rocksDBStateUploader.uploadFilesToCheckpointFs(
@@ -136,7 +138,8 @@ public class RocksDBStateUploaderTest extends TestLogger {
         List<Path> filePaths =
                 generateRandomSstFiles(localFolder, sstFileCount, fileStateSizeThreshold);
         CloseableRegistry tmpResourcesRegistry = new CloseableRegistry();
-        try (RocksDBStateUploader rocksDBStateUploader = new RocksDBStateUploader(1)) {
+        try (RocksDBStateUploader rocksDBStateUploader =
+                new RocksDBStateUploader(1, CHECKPOINT_UPLOAD_JITTER.defaultValue())) {
             rocksDBStateUploader.uploadFilesToCheckpointFs(
                     filePaths,
                     checkpointStreamFactory,
@@ -211,7 +214,8 @@ public class RocksDBStateUploaderTest extends TestLogger {
         List<Path> sstFilePaths =
                 generateRandomSstFiles(localFolder, sstFileCount, fileStateSizeThreshold);
 
-        try (RocksDBStateUploader rocksDBStateUploader = new RocksDBStateUploader(5)) {
+        try (RocksDBStateUploader rocksDBStateUploader =
+                new RocksDBStateUploader(5, CHECKPOINT_UPLOAD_JITTER.defaultValue())) {
             List<HandleAndLocalPath> sstFiles =
                     rocksDBStateUploader.uploadFilesToCheckpointFs(
                             sstFilePaths,

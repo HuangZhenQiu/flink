@@ -31,24 +31,33 @@ import org.apache.flink.util.IOUtils;
 import org.apache.flink.util.concurrent.FutureUtils;
 import org.apache.flink.util.function.CheckedSupplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import javax.annotation.Nonnull;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /** Help class for uploading RocksDB state files. */
 public class RocksDBStateUploader extends RocksDBStateDataTransfer {
     private static final int READ_BUFFER_SIZE = 16 * 1024;
+    private final Duration uploadJitter;
 
-    public RocksDBStateUploader(int numberOfSnapshottingThreads) {
+    private static final Logger LOG = LoggerFactory.getLogger(RocksDBStateUploader.class);
+
+    public RocksDBStateUploader(int numberOfSnapshottingThreads, Duration uploadJitter) {
         super(numberOfSnapshottingThreads);
+        this.uploadJitter = uploadJitter;
     }
 
     /**
@@ -124,12 +133,21 @@ public class RocksDBStateUploader extends RocksDBStateDataTransfer {
             CheckpointedStateScope stateScope,
             CloseableRegistry closeableRegistry,
             CloseableRegistry tmpResourcesRegistry)
-            throws IOException {
+            throws IOException, InterruptedException {
 
         InputStream inputStream = null;
         CheckpointStateOutputStream outputStream = null;
 
         try {
+            // add a random jitter for each file creation or upload
+            if (!uploadJitter.isZero()) {
+                long sleepMilliseconds =
+                        ThreadLocalRandom.current().nextLong(0, uploadJitter.toMillis() + 1);
+                LOG.info(
+                        "Adding {}ms jitter before uploading file {}", sleepMilliseconds, filePath);
+                Thread.currentThread().sleep(sleepMilliseconds);
+            }
+
             final byte[] buffer = new byte[READ_BUFFER_SIZE];
 
             inputStream = Files.newInputStream(filePath);
