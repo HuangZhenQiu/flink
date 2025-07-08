@@ -240,7 +240,8 @@ public class EmbeddedRocksDBStateBackendTest
                     spy(
                             new RocksDBStateUploader(
                                     RocksDBOptions.CHECKPOINT_TRANSFER_THREAD_NUM.defaultValue(),
-                                    RocksDBOptions.CHECKPOINT_UPLOAD_JITTER.defaultValue()));
+                                    RocksDBOptions.CHECKPOINT_UPLOAD_JITTER.defaultValue(),
+                                    RocksDBOptions.CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue()));
             keyedStateBackendBuilder.setRocksDBStateUploader(rocksDBStateUploader);
         }
 

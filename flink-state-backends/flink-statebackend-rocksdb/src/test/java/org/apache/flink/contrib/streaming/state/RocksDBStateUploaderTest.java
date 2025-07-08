@@ -49,6 +49,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CATCH_ALL_STORAGE_EXCEPTIONS;
 import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CHECKPOINT_UPLOAD_JITTER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -93,7 +94,10 @@ public class RocksDBStateUploaderTest extends TestLogger {
         List<Path> filePaths = new ArrayList<>(1);
         filePaths.add(file.toPath());
         try (RocksDBStateUploader rocksDBStateUploader =
-                new RocksDBStateUploader(5, CHECKPOINT_UPLOAD_JITTER.defaultValue())) {
+                new RocksDBStateUploader(
+                        5,
+                        CHECKPOINT_UPLOAD_JITTER.defaultValue(),
+                        CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue())) {
             assertThatThrownBy(
                             () ->
                                     rocksDBStateUploader.uploadFilesToCheckpointFs(
@@ -139,7 +143,10 @@ public class RocksDBStateUploaderTest extends TestLogger {
                 generateRandomSstFiles(localFolder, sstFileCount, fileStateSizeThreshold);
         CloseableRegistry tmpResourcesRegistry = new CloseableRegistry();
         try (RocksDBStateUploader rocksDBStateUploader =
-                new RocksDBStateUploader(1, CHECKPOINT_UPLOAD_JITTER.defaultValue())) {
+                new RocksDBStateUploader(
+                        1,
+                        CHECKPOINT_UPLOAD_JITTER.defaultValue(),
+                        CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue())) {
             rocksDBStateUploader.uploadFilesToCheckpointFs(
                     filePaths,
                     checkpointStreamFactory,
@@ -215,7 +222,10 @@ public class RocksDBStateUploaderTest extends TestLogger {
                 generateRandomSstFiles(localFolder, sstFileCount, fileStateSizeThreshold);
 
         try (RocksDBStateUploader rocksDBStateUploader =
-                new RocksDBStateUploader(5, CHECKPOINT_UPLOAD_JITTER.defaultValue())) {
+                new RocksDBStateUploader(
+                        5,
+                        CHECKPOINT_UPLOAD_JITTER.defaultValue(),
+                        CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue())) {
             List<HandleAndLocalPath> sstFiles =
                     rocksDBStateUploader.uploadFilesToCheckpointFs(
                             sstFilePaths,

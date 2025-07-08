@@ -52,12 +52,17 @@ import java.util.stream.Collectors;
 public class RocksDBStateUploader extends RocksDBStateDataTransfer {
     private static final int READ_BUFFER_SIZE = 16 * 1024;
     private final Duration uploadJitter;
+    private final boolean catchAllStorageExceptions;
 
     private static final Logger LOG = LoggerFactory.getLogger(RocksDBStateUploader.class);
 
-    public RocksDBStateUploader(int numberOfSnapshottingThreads, Duration uploadJitter) {
+    public RocksDBStateUploader(
+            int numberOfSnapshottingThreads,
+            Duration uploadJitter,
+            boolean catchAllStorageExceptions) {
         super(numberOfSnapshottingThreads);
         this.uploadJitter = uploadJitter;
+        this.catchAllStorageExceptions = catchAllStorageExceptions;
     }
 
     /**
@@ -98,7 +103,14 @@ public class RocksDBStateUploader extends RocksDBStateDataTransfer {
             if (throwable instanceof IOException) {
                 throw (IOException) throwable;
             } else {
-                throw new FlinkRuntimeException("Failed to upload data for state handles.", e);
+                if (this.catchAllStorageExceptions) {
+                    // Wrap all other storage exceptions as IOExceptions to make it just a
+                    // checkpoint failure
+                    LOG.info("Wrap storage exceptions as IOExceptions.");
+                    throw new IOException("Failed to upload data for state handles.", throwable);
+                } else {
+                    throw new FlinkRuntimeException("Failed to upload data for state handles.", e);
+                }
             }
         }
 

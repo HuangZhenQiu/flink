@@ -84,6 +84,14 @@ public class RocksDBOptions {
                     .withDescription(
                             "The number of milliseconds that will be used to create jitter during checkpoint files creation and upload.");
 
+    @Documentation.Section(Documentation.Sections.EXPERT_ROCKSDB)
+    public static final ConfigOption<Boolean> CATCH_ALL_STORAGE_EXCEPTIONS =
+            ConfigOptions.key("state.backend.rocksdb.checkpoint.catch-all-storage-exceptions")
+                    .booleanType()
+                    .defaultValue(false)
+                    .withDescription(
+                            "Whether to catch all exceptions from storage layer and wrap them as IOException.");
+
     /** The predefined settings for RocksDB DBOptions and ColumnFamilyOptions by Flink community. */
     @Documentation.Section(Documentation.Sections.EXPERT_ROCKSDB)
     public static final ConfigOption<String> PREDEFINED_OPTIONS =

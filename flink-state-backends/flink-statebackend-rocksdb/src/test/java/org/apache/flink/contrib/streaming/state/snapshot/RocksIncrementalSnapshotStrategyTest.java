@@ -115,7 +115,8 @@ class RocksIncrementalSnapshotStrategyTest {
         RocksDBStateUploader rocksDBStateUploader =
                 new RocksDBStateUploader(
                         RocksDBOptions.CHECKPOINT_TRANSFER_THREAD_NUM.defaultValue(),
-                        RocksDBOptions.CHECKPOINT_UPLOAD_JITTER.defaultValue());
+                        RocksDBOptions.CHECKPOINT_UPLOAD_JITTER.defaultValue(),
+                        RocksDBOptions.CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue());
 
         int keyGroupPrefixBytes =
                 CompositeKeySerializationUtils.computeRequiredBytesInKeyGroupPrefix(2);

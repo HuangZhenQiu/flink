@@ -82,6 +82,7 @@ import java.util.function.Supplier;
 import static org.apache.flink.configuration.description.TextElement.text;
 import static org.apache.flink.contrib.streaming.state.RocksDBConfigurableOptions.RESTORE_OVERLAP_FRACTION_THRESHOLD;
 import static org.apache.flink.contrib.streaming.state.RocksDBConfigurableOptions.WRITE_BATCH_SIZE;
+import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CATCH_ALL_STORAGE_EXCEPTIONS;
 import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CHECKPOINT_TRANSFER_THREAD_NUM;
 import static org.apache.flink.contrib.streaming.state.RocksDBOptions.CHECKPOINT_UPLOAD_JITTER;
 import static org.apache.flink.contrib.streaming.state.RocksDBOptions.TIMER_SERVICE_FACTORY;
@@ -144,6 +145,9 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
 
     /** During of checkpoint upload jitter. */
     private Duration checkpointUploadJitter;
+
+    /** Whether to catch all storage exceptions. */
+    private boolean catchAllStorageExceptions;
 
     /** Thread number used to transfer (download and upload) state, default value: 1. */
     private int numberOfTransferThreads;
@@ -215,6 +219,7 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
         this.overlapFractionThreshold = UNDEFINED_OVERLAP_FRACTION_THRESHOLD;
         this.rocksDBMemoryFactory = RocksDBMemoryFactory.DEFAULT;
         this.checkpointUploadJitter = CHECKPOINT_UPLOAD_JITTER.defaultValue();
+        this.catchAllStorageExceptions = CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue();
     }
 
     /**
@@ -255,6 +260,8 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
         }
 
         this.checkpointUploadJitter = config.get(CHECKPOINT_UPLOAD_JITTER);
+
+        this.catchAllStorageExceptions = config.get(CATCH_ALL_STORAGE_EXCEPTIONS);
 
         // configure local directories
         if (original.localRocksDbDirectories != null) {
@@ -517,6 +524,7 @@ public class EmbeddedRocksDBStateBackend extends AbstractManagedMemoryStateBacke
                         .setNativeMetricOptions(
                                 resourceContainer.getMemoryWatcherOptions(nativeMetricOptions))
                         .setCheckpointUploadJitter(checkpointUploadJitter)
+                        .setCatchAllStorageExceptions(catchAllStorageExceptions)
                         .setWriteBatchSize(getWriteBatchSize())
                         .setOverlapFractionThreshold(getOverlapFractionThreshold());
         return builder.build();

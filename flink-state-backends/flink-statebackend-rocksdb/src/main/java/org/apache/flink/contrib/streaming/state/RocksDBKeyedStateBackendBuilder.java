@@ -119,6 +119,7 @@ public class RocksDBKeyedStateBackendBuilder<K> extends AbstractKeyedStateBacken
 
     private int numberOfTransferingThreads;
     private Duration uploadJitter;
+    private boolean catchAllStorageExceptions;
     private long writeBatchSize =
             RocksDBConfigurableOptions.WRITE_BATCH_SIZE.defaultValue().getBytes();
 
@@ -174,6 +175,7 @@ public class RocksDBKeyedStateBackendBuilder<K> extends AbstractKeyedStateBacken
         this.numberOfTransferingThreads =
                 RocksDBOptions.CHECKPOINT_TRANSFER_THREAD_NUM.defaultValue();
         this.uploadJitter = RocksDBOptions.CHECKPOINT_UPLOAD_JITTER.defaultValue();
+        this.catchAllStorageExceptions = RocksDBOptions.CATCH_ALL_STORAGE_EXCEPTIONS.defaultValue();
     }
 
     @VisibleForTesting
@@ -244,6 +246,12 @@ public class RocksDBKeyedStateBackendBuilder<K> extends AbstractKeyedStateBacken
 
     RocksDBKeyedStateBackendBuilder<K> setCheckpointUploadJitter(Duration uploadJitter) {
         this.uploadJitter = uploadJitter;
+        return this;
+    }
+
+    RocksDBKeyedStateBackendBuilder<K> setCatchAllStorageExceptions(
+            boolean catchAllStorageExceptions) {
+        this.catchAllStorageExceptions = catchAllStorageExceptions;
         return this;
     }
 
@@ -536,7 +544,8 @@ public class RocksDBKeyedStateBackendBuilder<K> extends AbstractKeyedStateBacken
         RocksDBSnapshotStrategyBase<K, ?> checkpointSnapshotStrategy;
         RocksDBStateUploader stateUploader =
                 injectRocksDBStateUploader == null
-                        ? new RocksDBStateUploader(numberOfTransferingThreads, uploadJitter)
+                        ? new RocksDBStateUploader(
+                                numberOfTransferingThreads, uploadJitter, catchAllStorageExceptions)
                         : injectRocksDBStateUploader;
         if (enableIncrementalCheckpointing) {
             checkpointSnapshotStrategy =
