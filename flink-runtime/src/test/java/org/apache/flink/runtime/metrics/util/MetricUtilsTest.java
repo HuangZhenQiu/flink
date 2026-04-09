@@ -35,6 +35,7 @@ import org.apache.flink.runtime.taskmanager.Task;
 import org.apache.flink.testutils.ClassLoaderUtils;
 import org.apache.flink.util.ChildFirstClassLoader;
 import org.apache.flink.util.FlinkException;
+import org.apache.flink.util.OperatingSystem;
 import org.apache.flink.util.TestLogger;
 import org.apache.flink.util.function.CheckedSupplier;
 
@@ -139,13 +140,14 @@ public class MetricUtilsTest extends TestLogger {
     }
 
     @Test
-    void testFileDescriptorMetricsCompleteness() {
+    public void testFileDescriptorMetricsCompleteness() {
+        Assume.assumeFalse(OperatingSystem.isWindows());
         final InterceptingOperatorMetricGroup heapMetrics = new InterceptingOperatorMetricGroup();
 
         MetricUtils.instantiateFileDescriptorMetrics(heapMetrics);
 
-        assertThat(heapMetrics.get(MetricNames.FILE_DESCRIPTOR_MAX)).isNotNull();
-        assertThat(heapMetrics.get(MetricNames.FILE_DESCRIPTOR_OPEN)).isNotNull();
+        Assert.assertNotNull(heapMetrics.get(MetricNames.FILE_DESCRIPTOR_MAX));
+        Assert.assertNotNull(heapMetrics.get(MetricNames.FILE_DESCRIPTOR_OPEN));
     }
 
     /**
