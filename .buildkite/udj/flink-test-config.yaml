@@ -1,0 +1,42 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+version: 1.0
+
+# Java Developer Experience team — https://uown.uberinternal.com/assets/599a0003-d204-4d09-b761-01282d486482
+uown: 599a0003-d204-4d09-b761-01282d486482
+
+# Use the same image as the release job; it has Maven, Java, and Flink build deps pre-installed.
+docker:
+  base-image: docker-all.artifactory.uber.internal:5922/uber-usi/athena-flink-jar-release-image:bkt1-produ-1742323918-8595d
+  shell: true
+
+# run-tests.sh exits non-zero on any test failure, which fails the Buildkite step.
+command: "./run-tests.sh"
+
+timeout_in_minutes: 60
+
+# Optional: set FLINK_TEST_MODULES to a comma-separated Maven module list to scope the run.
+# env:
+#   FLINK_TEST_MODULES: "flink-core,flink-runtime"
+
+# Upload surefire XML reports so Buildkite can surface individual test failures.
+artifact_paths:
+  - "**/target/surefire-reports/*.xml"
+
+notify:
+  - email: athena-dev-group@uber.com
+    if: build.state == "failed"
