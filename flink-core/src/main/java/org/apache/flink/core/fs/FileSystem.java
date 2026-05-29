@@ -570,6 +570,10 @@ public abstract class FileSystem {
         return defaultScheme != null ? defaultScheme : LocalFileSystem.getLocalFsURI();
     }
 
+    static Collection<FileSystemFactory> getRegisteredFileSystemFactories() {
+        return FS_FACTORIES.values();
+    }
+
     // ------------------------------------------------------------------------
     //  File System Methods
     // ------------------------------------------------------------------------

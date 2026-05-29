@@ -21,6 +21,8 @@ package org.apache.flink.core.fs;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.configuration.CoreOptions;
 import org.apache.flink.core.fs.local.LocalFileSystem;
+import org.apache.flink.core.plugin.PluginContext;
+import org.apache.flink.core.plugin.PluginManager;
 import org.apache.flink.util.WrappingProxy;
 import org.apache.flink.util.WrappingProxyUtil;
 
@@ -29,12 +31,18 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Tests for the {@link FileSystem} base class. */
 class FileSystemTest {
+
+    private static final String PRIORITY_TEST_SCHEME = "test-priority-scheme";
 
     @Test
     void testGet() throws URISyntaxException, IOException {
@@ -125,5 +133,72 @@ class FileSystemTest {
         }
 
         return fileSystem;
+    }
+
+    private static FileSystem createAndUnwrap(final String scheme)
+            throws URISyntaxException, IOException {
+        FileSystem fs =
+                FileSystem.getRegisteredFileSystemFactories().stream()
+                        .filter(f -> scheme.equals(f.getScheme()))
+                        .findFirst()
+                        .orElseThrow()
+                        .create(new URI(scheme + "://test"));
+        if (fs instanceof WrappingProxy) {
+            //noinspection unchecked
+            return WrappingProxyUtil.stripProxy((WrappingProxy<FileSystem>) fs);
+        }
+        return fs;
+    }
+
+    private static PluginManager pluginManager(final FileSystemFactory... factories) {
+        final List<FileSystemFactory> list = Arrays.asList(factories);
+        return new PluginManager() {
+            @SuppressWarnings("unchecked")
+            @Override
+            public <P> Iterator<P> load(final Class<P> service) {
+                if (service == FileSystemFactory.class) {
+                    return (Iterator<P>) list.iterator();
+                }
+                return Collections.emptyIterator();
+            }
+
+            @Override
+            public void open(PluginContext context) {}
+
+            @Override
+            public void close() {}
+        };
+    }
+
+    static final class DummyFsA extends LocalFileSystem {}
+
+    static final class DummyFsB extends LocalFileSystem {}
+
+    static final class FactoryA implements FileSystemFactory {
+        @Override
+        public String getScheme() {
+            return PRIORITY_TEST_SCHEME;
+        }
+
+        public int getPriority() {
+            return -1;
+        }
+
+        @Override
+        public FileSystem create(final URI fsUri) {
+            return new DummyFsA();
+        }
+    }
+
+    static final class FactoryB implements FileSystemFactory {
+        @Override
+        public String getScheme() {
+            return PRIORITY_TEST_SCHEME;
+        }
+
+        @Override
+        public FileSystem create(final URI fsUri) {
+            return new DummyFsB();
+        }
     }
 }
