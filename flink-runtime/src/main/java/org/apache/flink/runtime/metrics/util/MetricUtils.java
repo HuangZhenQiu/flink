@@ -56,6 +56,7 @@ import java.lang.management.ClassLoadingMXBean;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
+import java.lang.management.MemoryType;
 import java.lang.management.MemoryUsage;
 import java.lang.management.ThreadMXBean;
 import java.util.Iterator;
@@ -81,6 +82,8 @@ public class MetricUtils {
     @VisibleForTesting static final String METRIC_GROUP_FLINK = "Flink";
 
     @VisibleForTesting static final String METRIC_GROUP_MEMORY = "Memory";
+
+    @VisibleForTesting static final String METRIC_GROUP_POOL_NAME = "Pool";
 
     @VisibleForTesting static final String METRIC_GROUP_MANAGED_MEMORY = "Managed";
 
@@ -242,6 +245,7 @@ public class MetricUtils {
         instantiateHeapMemoryMetrics(metrics.addGroup(METRIC_GROUP_HEAP_NAME));
         instantiateNonHeapMemoryMetrics(metrics.addGroup(METRIC_GROUP_NONHEAP_NAME));
         instantiateMetaspaceMemoryMetrics(metrics);
+        instantiateMemoryPoolMetrics(metrics.addGroup(METRIC_GROUP_POOL_NAME));
 
         final MBeanServer con = ManagementFactory.getPlatformMBeanServer();
 
@@ -319,6 +323,30 @@ public class MetricUtils {
                     "More than one memory pool named 'Metaspace' is present. Only the first pool was used for instantiating the '{}' metrics.",
                     METRIC_GROUP_METASPACE_NAME);
         }
+    }
+
+    @VisibleForTesting
+    static void instantiateMemoryPoolMetrics(MetricGroup metrics) {
+        for (final MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
+            if (pool.getType() != MemoryType.HEAP) {
+                continue;
+            }
+            final MetricGroup poolGroup = metrics.addGroup(pool.getName());
+            poolGroup.<Long, Gauge<Long>>gauge("Used", () -> usageUsed(pool.getUsage()));
+            poolGroup.<Long, Gauge<Long>>gauge("Max", () -> usageMax(pool.getUsage()));
+            poolGroup.<Long, Gauge<Long>>gauge(
+                    "CollectionUsed", () -> usageUsed(pool.getCollectionUsage()));
+            poolGroup.<Long, Gauge<Long>>gauge(
+                    "CollectionMax", () -> usageMax(pool.getCollectionUsage()));
+        }
+    }
+
+    private static long usageUsed(MemoryUsage usage) {
+        return usage == null ? -1L : usage.getUsed();
+    }
+
+    private static long usageMax(MemoryUsage usage) {
+        return usage == null ? -1L : usage.getMax();
     }
 
     static void instantiateFileDescriptorMetrics(MetricGroup metrics) {

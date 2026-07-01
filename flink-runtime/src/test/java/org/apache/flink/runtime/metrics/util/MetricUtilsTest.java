@@ -49,7 +49,9 @@ import org.junit.Test;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.apache.flink.runtime.metrics.util.MetricUtils.METRIC_GROUP_FLINK;
@@ -126,6 +128,37 @@ public class MetricUtilsTest extends TestLogger {
         Assert.assertNotNull(metaspaceMetrics.get(MetricNames.MEMORY_USED));
         Assert.assertNotNull(metaspaceMetrics.get(MetricNames.MEMORY_COMMITTED));
         Assert.assertNotNull(metaspaceMetrics.get(MetricNames.MEMORY_MAX));
+    }
+
+    @Test
+    public void testMemoryPoolMetricsCompleteness() {
+        final Map<String, InterceptingOperatorMetricGroup> addedGroups = new HashMap<>();
+        final InterceptingOperatorMetricGroup poolMetrics =
+                new InterceptingOperatorMetricGroup() {
+                    @Override
+                    public MetricGroup addGroup(String name) {
+                        return addedGroups.computeIfAbsent(
+                                name, k -> new InterceptingOperatorMetricGroup());
+                    }
+                };
+
+        MetricUtils.instantiateMemoryPoolMetrics(poolMetrics);
+
+        Assert.assertFalse(
+                "Expected at least one heap memory pool group to be registered",
+                addedGroups.isEmpty());
+        Assert.assertFalse(addedGroups.containsKey("Metaspace"));
+
+        for (Map.Entry<String, InterceptingOperatorMetricGroup> e : addedGroups.entrySet()) {
+            final InterceptingOperatorMetricGroup g = e.getValue();
+            Assert.assertNotNull(g.get("Used"));
+            Assert.assertNotNull(g.get("Max"));
+            Assert.assertNotNull(g.get("CollectionUsed"));
+            Assert.assertNotNull(g.get("CollectionMax"));
+            @SuppressWarnings("unchecked")
+            final Gauge<Long> used = (Gauge<Long>) g.get("Used");
+            Assert.assertTrue(used.getValue() >= 0L);
+        }
     }
 
     @Test
