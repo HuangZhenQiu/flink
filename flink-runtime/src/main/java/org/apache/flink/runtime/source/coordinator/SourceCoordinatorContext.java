@@ -362,6 +362,14 @@ public class SourceCoordinatorContext<SplitT extends SourceSplit>
 
     // --------- Package private additional methods for the SourceCoordinator ------------
 
+    /**
+     * Returns the current checkpoint interval, or -1 if it is unknown. The coordinator context does
+     * not expose the checkpoint coordinator, so the interval is currently always unknown.
+     */
+    long getCheckpointIntervalMillis() {
+        return -1;
+    }
+
     void attemptReady(OperatorCoordinator.SubtaskGateway gateway) {
         checkState(coordinatorThreadFactory.isCurrentThreadCoordinatorThread());
 
