@@ -34,19 +34,18 @@ import org.apache.flink.util.concurrent.Executors;
 import org.apache.flink.util.function.CheckedSupplier;
 
 import org.apache.flink.shaded.netty4.io.netty.channel.Channel;
-import org.apache.flink.shaded.netty4.io.netty.channel.ConnectTimeoutException;
 import org.apache.flink.shaded.netty4.io.netty.channel.DefaultSelectStrategyFactory;
 import org.apache.flink.shaded.netty4.io.netty.channel.SelectStrategy;
 import org.apache.flink.shaded.netty4.io.netty.channel.SelectStrategyFactory;
 import org.apache.flink.shaded.netty4.io.netty.handler.codec.http.HttpResponseStatus;
 
-import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -83,11 +82,22 @@ class RestClientTest {
                             EmptyMessageParameters.getInstance(),
                             EmptyRequestBody.getInstance());
 
+            // Depending on the environment, connecting to a non-routable address may fail with:
+            // - ConnectTimeoutException / SocketException (timeout or "Network is unreachable")
+            // - ConnectionClosedException if a middlebox briefly accepts the TCP handshake and
+            //   then drops the channel (seen on some CI hosts; message has no destination IP)
+            // ConnectTimeoutException is a SocketException subtype (see FLINK-39105).
             FlinkAssertions.assertThatFuture(future)
                     .eventuallyFailsWith(ExecutionException.class)
-                    .withCauseInstanceOf(ConnectTimeoutException.class)
-                    .extracting(Throwable::getCause, as(InstanceOfAssertFactories.THROWABLE))
-                    .hasMessageContaining(unroutableIp);
+                    .extracting(Throwable::getCause, as(THROWABLE))
+                    .satisfiesAnyOf(
+                            cause ->
+                                    assertThat(cause)
+                                            .isInstanceOf(SocketException.class)
+                                            .hasMessageContaining(unroutableIp),
+                            cause ->
+                                    assertThat(cause)
+                                            .isInstanceOf(ConnectionClosedException.class));
         }
     }
 
