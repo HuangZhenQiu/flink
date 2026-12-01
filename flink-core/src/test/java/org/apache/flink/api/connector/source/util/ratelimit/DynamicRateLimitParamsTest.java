@@ -49,6 +49,7 @@ class DynamicRateLimitParamsTest {
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_MIN, 0.05);
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TARGET, 0.4);
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_MAX, 0.9);
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO, 0.25);
 
         DynamicRateLimitParams params = DynamicRateLimitParams.fromConfiguration(config);
 
@@ -60,6 +61,7 @@ class DynamicRateLimitParamsTest {
         assertThat(params.getMinDurationFraction()).isEqualTo(0.05);
         assertThat(params.getTargetDurationFraction()).isEqualTo(0.4);
         assertThat(params.getMaxDurationFraction()).isEqualTo(0.9);
+        assertThat(params.getTrendThrottleRatio()).isEqualTo(0.25);
     }
 
     @Test
@@ -88,6 +90,21 @@ class DynamicRateLimitParamsTest {
                 .isEqualTo(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TARGET.defaultValue());
         assertThat(params.getMaxDurationFraction())
                 .isEqualTo(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_MAX.defaultValue());
+        assertThat(params.getTrendThrottleRatio())
+                .isEqualTo(
+                        SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO
+                                .defaultValue());
+    }
+
+    @Test
+    void testNegativeTrendThrottleRatioFails() {
+        Configuration config = new Configuration();
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ENABLED, true);
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO, -0.1);
+
+        assertThatThrownBy(() -> DynamicRateLimitParams.fromConfiguration(config))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("trend throttle ratio");
     }
 
     @Test

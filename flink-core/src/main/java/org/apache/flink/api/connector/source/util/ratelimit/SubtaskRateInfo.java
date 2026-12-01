@@ -45,7 +45,13 @@ public final class SubtaskRateInfo implements Serializable {
         return subtaskId;
     }
 
-    /** The rate most recently allocated to this subtask, or {@code NaN} if none was allocated. */
+    /**
+     * The rate most recently allocated to this subtask, or {@code NaN} if none was allocated.
+     *
+     * <p>{@code NaN} only occurs before the first allocation round. Afterwards every subtask has an
+     * entry, so an idle subtask (e.g. one without splits) still holds a positive, finite floor rate
+     * rather than {@code 0} or {@code NaN}.
+     */
     public double getAllocatedRecordsPerSecond() {
         return allocatedRecordsPerSecond;
     }

@@ -584,6 +584,17 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                             operatorName);
                     enumerator.notifyCheckpointAborted(checkpointId);
                     reportedRecordRates.remove(checkpointId);
+
+                    if (dynamicRateLimitParams.isEnabled()
+                            && checkpointDurationTracker
+                                    .onCheckpointAborted(
+                                            checkpointId,
+                                            clock.absoluteTimeMillis(),
+                                            context.getCheckpointIntervalMillis())
+                                    .isPresent()) {
+                        // a checkpoint that did not complete is a bad signal
+                        recomputeDynamicRateLimit();
+                    }
                 },
                 "calling notifyCheckpointAborted()");
     }
@@ -814,9 +825,12 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                 checkpointDurationTracker.onCheckpointComplete(
                         checkpointId, clock.absoluteTimeMillis());
         updateReportedThroughputs(checkpointId);
-        if (!checkpointDuration.isPresent()) {
-            return;
+        if (checkpointDuration.isPresent()) {
+            recomputeDynamicRateLimit();
         }
+    }
+
+    private void recomputeDynamicRateLimit() {
         // Scale off the observed throughput rather than the last broadcast target, which may
         // already lag behind it. A coordinator restored from state reports a rate right away,
         // based on the current target. Otherwise wait until a record rate was observed.

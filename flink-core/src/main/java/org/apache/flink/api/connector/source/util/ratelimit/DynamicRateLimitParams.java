@@ -33,6 +33,9 @@ import java.io.Serializable;
 public final class DynamicRateLimitParams implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    /** Default relative increase of checkpoint durations that triggers a throttle down. */
+    public static final double DEFAULT_TREND_THROTTLE_RATIO = 0.5;
+
     public static final DynamicRateLimitParams DISABLED =
             new DynamicRateLimitParams(
                     false, 0, Double.MAX_VALUE, 1.0, 1.0, 0, 0, Double.MAX_VALUE);
@@ -45,6 +48,7 @@ public final class DynamicRateLimitParams implements Serializable {
     private final double minDurationFraction;
     private final double targetDurationFraction;
     private final double maxDurationFraction;
+    private final double trendThrottleRatio;
     private final RateLimitCalculator rateLimitCalculator;
     private final RateAllocator rateAllocator;
 
@@ -103,6 +107,32 @@ public final class DynamicRateLimitParams implements Serializable {
             double maxDurationFraction,
             RateLimitCalculator rateLimitCalculator,
             RateAllocator rateAllocator) {
+        this(
+                enabled,
+                rollingWindowSize,
+                maxRecordsPerSecond,
+                throttleDownFactor,
+                rampUpFactor,
+                minDurationFraction,
+                targetDurationFraction,
+                maxDurationFraction,
+                DEFAULT_TREND_THROTTLE_RATIO,
+                rateLimitCalculator,
+                rateAllocator);
+    }
+
+    public DynamicRateLimitParams(
+            boolean enabled,
+            int rollingWindowSize,
+            double maxRecordsPerSecond,
+            double throttleDownFactor,
+            double rampUpFactor,
+            double minDurationFraction,
+            double targetDurationFraction,
+            double maxDurationFraction,
+            double trendThrottleRatio,
+            RateLimitCalculator rateLimitCalculator,
+            RateAllocator rateAllocator) {
         this.enabled = enabled;
         this.rollingWindowSize = rollingWindowSize;
         this.maxRecordsPerSecond = maxRecordsPerSecond;
@@ -124,6 +154,11 @@ public final class DynamicRateLimitParams implements Serializable {
         this.targetDurationFraction = targetDurationFraction;
         this.minDurationFraction = minDurationFraction;
         this.maxDurationFraction = maxDurationFraction;
+        Preconditions.checkArgument(
+                trendThrottleRatio >= 0,
+                "Expected trend throttle ratio >= 0 but was %s",
+                trendThrottleRatio);
+        this.trendThrottleRatio = trendThrottleRatio;
         this.rateLimitCalculator = Preconditions.checkNotNull(rateLimitCalculator);
         this.rateAllocator = Preconditions.checkNotNull(rateAllocator);
     }
@@ -163,6 +198,14 @@ public final class DynamicRateLimitParams implements Serializable {
         return maxDurationFraction;
     }
 
+    /**
+     * Relative increase of the recent half of the rolling window over the older half above which
+     * the rate is throttled down. Only used when the checkpoint interval is unknown.
+     */
+    public double getTrendThrottleRatio() {
+        return trendThrottleRatio;
+    }
+
     /** The strategy that computes the new global target rate after each checkpoint. */
     public RateLimitCalculator getRateLimitCalculator() {
         return rateLimitCalculator;
@@ -196,6 +239,7 @@ public final class DynamicRateLimitParams implements Serializable {
                 config.get(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_MIN),
                 config.get(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TARGET),
                 config.get(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_MAX),
+                config.get(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO),
                 RateLimitCalculatorFactory.fromConfiguration(config, classLoader),
                 RateAllocatorFactory.fromConfiguration(config, classLoader));
     }

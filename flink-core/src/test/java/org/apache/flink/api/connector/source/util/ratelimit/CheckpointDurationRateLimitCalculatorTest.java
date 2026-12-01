@@ -43,6 +43,10 @@ class CheckpointDurationRateLimitCalculatorTest {
             new CheckpointDurationRateLimitCalculator();
 
     private static DynamicRateLimitParams params() {
+        return params(DynamicRateLimitParams.DEFAULT_TREND_THROTTLE_RATIO);
+    }
+
+    private static DynamicRateLimitParams params(double trendThrottleRatio) {
         return new DynamicRateLimitParams(
                 true,
                 10,
@@ -51,7 +55,10 @@ class CheckpointDurationRateLimitCalculatorTest {
                 RAMP_UP_FACTOR,
                 MIN_DURATION_FRACTION,
                 TARGET_DURATION_FRACTION,
-                MAX_DURATION_FRACTION);
+                MAX_DURATION_FRACTION,
+                trendThrottleRatio,
+                new CheckpointDurationRateLimitCalculator(),
+                new DemandAwareRateAllocator());
     }
 
     private double compute(List<Long> durations, double throughput, long intervalMs) {
@@ -155,6 +162,26 @@ class CheckpointDurationRateLimitCalculatorTest {
                 .isEqualTo(200.0 * RAMP_UP_FACTOR);
         // improving: older half avg = 500, recent half avg = 100
         assertThat(compute(Arrays.asList(500L, 500L, 100L, 100L), 200.0, UNKNOWN_INTERVAL_MS))
+                .isEqualTo(200.0 * RAMP_UP_FACTOR);
+    }
+
+    @Test
+    void testUnknownIntervalSmallIncreaseBelowRatioRampsUp() {
+        // older half avg = 100, recent half avg = 140: +40%, below the 50% ratio
+        assertThat(compute(Arrays.asList(100L, 100L, 140L, 140L), 200.0, UNKNOWN_INTERVAL_MS))
+                .isEqualTo(200.0 * RAMP_UP_FACTOR);
+        // older half avg = 100, recent half avg = 160: +60%, above the 50% ratio
+        assertThat(compute(Arrays.asList(100L, 100L, 160L, 160L), 200.0, UNKNOWN_INTERVAL_MS))
+                .isEqualTo(200.0 * THROTTLE_DOWN_FACTOR);
+    }
+
+    @Test
+    void testUnknownIntervalHonorsConfiguredTrendThrottleRatio() {
+        // +40% increase: ramps up with the default ratio, throttles with a stricter 0.2 ratio
+        List<Long> durations = Arrays.asList(100L, 100L, 140L, 140L);
+        assertThat(calculator.computeNewRate(durations, 200.0, UNKNOWN_INTERVAL_MS, params(0.2)))
+                .isEqualTo(200.0 * THROTTLE_DOWN_FACTOR);
+        assertThat(calculator.computeNewRate(durations, 200.0, UNKNOWN_INTERVAL_MS, params(1.0)))
                 .isEqualTo(200.0 * RAMP_UP_FACTOR);
     }
 

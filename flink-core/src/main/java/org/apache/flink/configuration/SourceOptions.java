@@ -109,6 +109,18 @@ public class SourceOptions {
                                     + "is above this value the rate is throttled down "
                                     + "immediately.");
 
+    public static final ConfigOption<Double> SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO =
+            key("source.dynamic-rate-limit.trend-throttle-ratio")
+                    .doubleType()
+                    .defaultValue(0.5)
+                    .withDescription(
+                            "Only applies when the checkpoint interval is unknown. The rate is "
+                                    + "throttled down when the average checkpoint duration of the "
+                                    + "more recent half of the rolling window has increased by "
+                                    + "more than this ratio over the older half, e.g. 0.5 "
+                                    + "throttles down once checkpoints got more than 50% slower. "
+                                    + "Must be >= 0.");
+
     public static final ConfigOption<String> SOURCE_DYNAMIC_RATE_LIMIT_CALCULATOR =
             key("source.dynamic-rate-limit.calculator")
                     .stringType()

@@ -32,7 +32,9 @@ import java.util.List;
  *
  * <p>If the checkpoint interval is unknown, the fractions cannot be resolved and the average
  * duration of the more recent half of the window is compared against the older half instead: a
- * rising trend throttles the rate down, while a flat or improving trend ramps the rate back up.
+ * recent half being slower by more than the configured trend throttle ratio (50% by default)
+ * throttles the rate down, while a smaller increase, a flat or an improving trend ramps the rate
+ * back up.
  *
  * <p>The rate is scaled off the actually observed throughput rather than the previously broadcast
  * target rate, so that the adjustment reacts to reality directly instead of compounding off a value
@@ -85,7 +87,7 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
                 // not enough data points to establish a trend
                 return clamp(currentThroughput, params);
             }
-            shouldThrottle = computeTrend(recentDurationsMillis) > 0;
+            shouldThrottle = computeTrend(recentDurationsMillis) > params.getTrendThrottleRatio();
         }
 
         return clamp(

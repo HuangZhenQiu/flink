@@ -61,12 +61,34 @@ class CheckpointDurationTracker {
         if (start == null) {
             return OptionalLong.empty();
         }
+        return OptionalLong.of(record(Math.max(0, nowMillis - start)));
+    }
+
+    /**
+     * Records an aborted (or otherwise not completed) checkpoint as a bad signal and returns the
+     * duration that was recorded for it, if a matching start timestamp was recorded. The recorded
+     * duration is the time the checkpoint was pending, but at least the checkpoint interval if it
+     * is known, so that a failed checkpoint is never mistaken for a fast one.
+     */
+    OptionalLong onCheckpointAborted(
+            long checkpointId, long nowMillis, long checkpointIntervalMillis) {
+        Long start = checkpointStartTimestamps.remove(checkpointId);
+        if (start == null) {
+            return OptionalLong.empty();
+        }
         long duration = Math.max(0, nowMillis - start);
+        if (checkpointIntervalMillis > 0 && checkpointIntervalMillis != Long.MAX_VALUE) {
+            duration = Math.max(duration, checkpointIntervalMillis);
+        }
+        return OptionalLong.of(record(duration));
+    }
+
+    private long record(long duration) {
         recentDurationsMillis.addLast(duration);
         while (recentDurationsMillis.size() > windowSize) {
             recentDurationsMillis.removeFirst();
         }
-        return OptionalLong.of(duration);
+        return duration;
     }
 
     List<Long> getRecentDurations() {

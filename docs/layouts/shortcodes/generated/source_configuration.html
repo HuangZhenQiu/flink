@@ -68,5 +68,11 @@
             <td>Double</td>
             <td>The factor the current target rate is multiplied by when checkpoint durations are trending up beyond the configured threshold, e.g. 0.8 cuts the rate by 20%. Must be in (0, 1].</td>
         </tr>
+        <tr>
+            <td><h5>source.dynamic-rate-limit.trend-throttle-ratio</h5></td>
+            <td style="word-wrap: break-word;">0.5</td>
+            <td>Double</td>
+            <td>Only applies when the checkpoint interval is unknown. The rate is throttled down when the average checkpoint duration of the more recent half of the rolling window has increased by more than this ratio over the older half, e.g. 0.5 throttles down once checkpoints got more than 50% slower. Must be &gt;= 0.</td>
+        </tr>
     </tbody>
 </table>

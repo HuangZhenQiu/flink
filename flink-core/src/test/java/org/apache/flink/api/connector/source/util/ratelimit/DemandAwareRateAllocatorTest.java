@@ -118,6 +118,23 @@ class DemandAwareRateAllocatorTest {
     }
 
     @Test
+    void testSubtaskWithoutSplitsGetsPositiveFiniteRate() {
+        // subtask 2 has no splits: it was allocated a rate earlier but never reported throughput
+        List<SubtaskRateInfo> subtasks =
+                Arrays.asList(
+                        new SubtaskRateInfo(0, 100, 100),
+                        new SubtaskRateInfo(1, 100, 100),
+                        new SubtaskRateInfo(2, 100, NAN));
+
+        Map<Integer, Double> result = ALLOCATOR.allocate(300, subtasks);
+
+        assertThat(result).containsKeys(0, 1, 2);
+        assertThat(result.get(2)).isPositive().isFinite();
+        assertThat(result.values().stream().mapToDouble(Double::doubleValue).sum())
+                .isCloseTo(300.0, within(1e-9));
+    }
+
+    @Test
     void testUnboundedTotalStaysFinite() {
         List<SubtaskRateInfo> subtasks =
                 Arrays.asList(new SubtaskRateInfo(0, NAN, NAN), new SubtaskRateInfo(1, NAN, NAN));

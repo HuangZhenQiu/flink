@@ -101,4 +101,48 @@ class CheckpointDurationTrackerTest {
 
         assertThat(duration).hasValue(0L);
     }
+
+    @Test
+    void testAbortedCheckpointIsRecordedAsAtLeastTheCheckpointInterval() {
+        CheckpointDurationTracker tracker = new CheckpointDurationTracker(10);
+
+        tracker.onCheckpointStart(1L, 0L);
+        OptionalLong duration = tracker.onCheckpointAborted(1L, 100L, 1000L);
+
+        assertThat(duration).hasValue(1000L);
+        assertThat(tracker.getRecentDurations()).containsExactly(1000L);
+    }
+
+    @Test
+    void testAbortedCheckpointKeepsElapsedTimeWhenLongerThanInterval() {
+        CheckpointDurationTracker tracker = new CheckpointDurationTracker(10);
+
+        tracker.onCheckpointStart(1L, 0L);
+        OptionalLong duration = tracker.onCheckpointAborted(1L, 5000L, 1000L);
+
+        assertThat(duration).hasValue(5000L);
+    }
+
+    @Test
+    void testAbortedCheckpointWithUnknownIntervalUsesElapsedTime() {
+        CheckpointDurationTracker tracker = new CheckpointDurationTracker(10);
+
+        tracker.onCheckpointStart(1L, 0L);
+        tracker.onCheckpointStart(2L, 0L);
+
+        assertThat(tracker.onCheckpointAborted(1L, 100L, -1L)).hasValue(100L);
+        assertThat(tracker.onCheckpointAborted(2L, 200L, Long.MAX_VALUE)).hasValue(200L);
+    }
+
+    @Test
+    void testAbortWithoutMatchingStartReturnsEmptyAndCannotBeCompletedLater() {
+        CheckpointDurationTracker tracker = new CheckpointDurationTracker(10);
+
+        assertThat(tracker.onCheckpointAborted(1L, 100L, 1000L)).isEmpty();
+
+        tracker.onCheckpointStart(2L, 0L);
+        tracker.onCheckpointAborted(2L, 100L, 1000L);
+        assertThat(tracker.onCheckpointComplete(2L, 200L)).isEmpty();
+        assertThat(tracker.getRecentDurations()).containsExactly(1000L);
+    }
 }
