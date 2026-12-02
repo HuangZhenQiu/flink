@@ -793,7 +793,8 @@ public class SourceOperator<OUT, SplitT extends SourceSplit> extends AbstractStr
                     new ReportedRecordsEvent(
                             checkpointId,
                             recordsOut - recordsAtLastSnapshot,
-                            triggerTimestamp - lastSnapshotTriggerTimestamp));
+                            triggerTimestamp - lastSnapshotTriggerTimestamp,
+                            sourceMetricGroup.getEmitTimeLag()));
         }
         recordsAtLastSnapshot = recordsOut;
         lastSnapshotTriggerTimestamp = triggerTimestamp;
