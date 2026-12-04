@@ -44,6 +44,9 @@ import org.apache.flink.connector.testutils.source.reader.TestingReaderContext;
 import org.apache.flink.connector.testutils.source.reader.TestingReaderOutput;
 import org.apache.flink.core.io.InputStatus;
 import org.apache.flink.core.testutils.CommonTestUtils;
+import org.apache.flink.metrics.Gauge;
+import org.apache.flink.metrics.testutils.MetricListener;
+import org.apache.flink.runtime.metrics.groups.InternalSourceReaderMetricGroup;
 import org.apache.flink.runtime.source.event.AddSplitEvent;
 import org.apache.flink.streaming.api.operators.SourceOperator;
 import org.apache.flink.streaming.runtime.io.PushingAsyncDataInput;
@@ -172,6 +175,48 @@ public class SourceReaderBaseTest extends SourceReaderTestBase<MockSourceSplit> 
 
         assertThatCode(() -> ((SupportsDynamicRateLimit) reader).updateTargetRate(42.0))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void testCurrentRateLimitGaugeReflectsDynamicRate() throws Exception {
+        final MetricListener metricListener = new MetricListener();
+        final TestingReaderContext readerContext =
+                new TestingReaderContext(
+                        new Configuration(),
+                        InternalSourceReaderMetricGroup.mock(metricListener.getMetricGroup()));
+        final AtomicReference<Double> rate = new AtomicReference<>();
+        final SourceReader<?, ?> reader =
+                createReaderAndAwaitAvailable(
+                        "test-split",
+                        new TestingRecordsWithSplitIds<>("test-split", "value"),
+                        parallelism -> new RecordingDynamicRateLimiter(rate),
+                        readerContext);
+
+        final Gauge<Double> gauge =
+                metricListener
+                        .getGauge(SourceReaderBase.CURRENT_RATE_LIMIT_METRIC)
+                        .map(g -> (Gauge<Double>) (Gauge<?>) g)
+                        .orElseThrow(AssertionError::new);
+        assertThat(gauge.getValue()).isNaN();
+
+        ((SupportsDynamicRateLimit) reader).updateTargetRate(42.0);
+        assertThat(gauge.getValue()).isEqualTo(42.0);
+    }
+
+    @Test
+    void testCurrentRateLimitGaugeNotRegisteredWithoutRateLimiter() throws Exception {
+        final MetricListener metricListener = new MetricListener();
+        final TestingReaderContext readerContext =
+                new TestingReaderContext(
+                        new Configuration(),
+                        InternalSourceReaderMetricGroup.mock(metricListener.getMetricGroup()));
+        createReaderAndAwaitAvailable(
+                "test-split",
+                new TestingRecordsWithSplitIds<>("test-split", "value"),
+                null,
+                readerContext);
+
+        assertThat(metricListener.getGauge(SourceReaderBase.CURRENT_RATE_LIMIT_METRIC)).isEmpty();
     }
 
     @Test
@@ -580,6 +625,12 @@ public class SourceReaderBaseTest extends SourceReaderTestBase<MockSourceSplit> 
         public void updateRate(double recordsPerSecond) {
             updatedRate.set(recordsPerSecond);
         }
+
+        @Override
+        public double getRate() {
+            final Double rate = updatedRate.get();
+            return rate == null ? Double.NaN : rate;
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -591,6 +642,16 @@ public class SourceReaderBaseTest extends SourceReaderTestBase<MockSourceSplit> 
             final RecordsWithSplitIds<E> records,
             RateLimiterStrategy<TestingSourceSplit> rateLimiterStrategy)
             throws Exception {
+        return createReaderAndAwaitAvailable(
+                splitId, records, rateLimiterStrategy, new TestingReaderContext());
+    }
+
+    private static <E> SourceReader<E, ?> createReaderAndAwaitAvailable(
+            final String splitId,
+            final RecordsWithSplitIds<E> records,
+            RateLimiterStrategy<TestingSourceSplit> rateLimiterStrategy,
+            TestingReaderContext readerContext)
+            throws Exception {
 
         final SourceReader<E, TestingSourceSplit> reader =
                 new SingleThreadMultiplexSourceReaderBase<
@@ -598,7 +659,7 @@ public class SourceReaderBaseTest extends SourceReaderTestBase<MockSourceSplit> 
                         () -> new TestingSplitReader<>(records),
                         new PassThroughRecordEmitter<>(),
                         new Configuration(),
-                        new TestingReaderContext(),
+                        readerContext,
                         rateLimiterStrategy) {
 
                     @Override
