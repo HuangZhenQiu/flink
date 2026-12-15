@@ -865,6 +865,7 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                         .computeNewRate(
                                 checkpointDurationTracker.getRecentDurations(),
                                 baseline,
+                                currentTargetRecordsPerSecond,
                                 context.getCheckpointIntervalMillis(),
                                 getMaxEmitTimeLag(),
                                 dynamicRateLimitParams);

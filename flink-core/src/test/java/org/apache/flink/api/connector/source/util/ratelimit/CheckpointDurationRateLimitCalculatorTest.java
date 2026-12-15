@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.within;
 class CheckpointDurationRateLimitCalculatorTest {
 
     private static final double MAX_RECORDS_PER_SECOND = 1000.0;
+    private static final double LAST_TARGET = 300.0;
     private static final double THROTTLE_DOWN_FACTOR = 0.5;
     private static final double RAMP_UP_FACTOR = 1.1;
     private static final double MIN_DURATION_FRACTION = 0.1;
@@ -62,14 +63,17 @@ class CheckpointDurationRateLimitCalculatorTest {
     }
 
     private double compute(List<Long> durations, double throughput, long intervalMs) {
-        return calculator.computeNewRate(durations, throughput, intervalMs, Double.NaN, params());
+        return calculator.computeNewRate(
+                durations, throughput, LAST_TARGET, intervalMs, Double.NaN, params());
     }
 
     @Test
-    void testDurationBelowMinLeavesRateUnchanged() {
+    void testDurationBelowMinKeepsLastTargetRegardlessOfThroughput() {
         // min = 0.1 * 1000ms = 100ms; the latest duration is below it despite the rising trend.
-        assertThat(compute(Arrays.asList(10L, 10L, 50L, 50L), 200.0, CHECKPOINT_INTERVAL_MS))
-                .isEqualTo(200.0);
+        final List<Long> durations = Arrays.asList(10L, 10L, 50L, 50L);
+        assertThat(compute(durations, 200.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(LAST_TARGET);
+        assertThat(compute(durations, 5.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(LAST_TARGET);
+        assertThat(compute(durations, 900.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(LAST_TARGET);
     }
 
     @Test
@@ -138,8 +142,6 @@ class CheckpointDurationRateLimitCalculatorTest {
 
     @Test
     void testUnchangedRateIsCappedAtConfiguredMax() {
-        assertThat(compute(Arrays.asList(10L, 10L), 4000.0, CHECKPOINT_INTERVAL_MS))
-                .isEqualTo(MAX_RECORDS_PER_SECOND);
         assertThat(compute(Collections.emptyList(), 4000.0, CHECKPOINT_INTERVAL_MS))
                 .isEqualTo(MAX_RECORDS_PER_SECOND);
         assertThat(compute(Collections.singletonList(100L), 4000.0, UNKNOWN_INTERVAL_MS))
@@ -181,11 +183,21 @@ class CheckpointDurationRateLimitCalculatorTest {
         List<Long> durations = Arrays.asList(100L, 100L, 140L, 140L);
         assertThat(
                         calculator.computeNewRate(
-                                durations, 200.0, UNKNOWN_INTERVAL_MS, Double.NaN, params(0.2)))
+                                durations,
+                                200.0,
+                                LAST_TARGET,
+                                UNKNOWN_INTERVAL_MS,
+                                Double.NaN,
+                                params(0.2)))
                 .isEqualTo(200.0 * THROTTLE_DOWN_FACTOR);
         assertThat(
                         calculator.computeNewRate(
-                                durations, 200.0, UNKNOWN_INTERVAL_MS, Double.NaN, params(1.0)))
+                                durations,
+                                200.0,
+                                LAST_TARGET,
+                                UNKNOWN_INTERVAL_MS,
+                                Double.NaN,
+                                params(1.0)))
                 .isEqualTo(200.0 * RAMP_UP_FACTOR);
     }
 
@@ -211,7 +223,8 @@ class CheckpointDurationRateLimitCalculatorTest {
 
     private double computeWithLag(
             List<Long> durations, double throughput, long intervalMs, double lagMillis) {
-        return calculator.computeNewRate(durations, throughput, intervalMs, lagMillis, params());
+        return calculator.computeNewRate(
+                durations, throughput, LAST_TARGET, intervalMs, lagMillis, params());
     }
 
     private static final double LAGGING = 120_000;
@@ -231,7 +244,7 @@ class CheckpointDurationRateLimitCalculatorTest {
     @Test
     void testLagRampsUpWhenCheckpointDurationIsBelowMin() {
         assertThat(computeWithLag(Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, LAGGING))
-                .isCloseTo(100.0 * LAGGING_RAMP_UP, within(1e-9));
+                .isCloseTo(LAST_TARGET * LAGGING_RAMP_UP, within(1e-9));
     }
 
     @Test
@@ -256,11 +269,11 @@ class CheckpointDurationRateLimitCalculatorTest {
     @Test
     void testLagBelowThresholdOrUnknownBehavesLikeNoLag() {
         assertThat(computeWithLag(Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, 1_000))
-                .isEqualTo(100.0);
+                .isEqualTo(LAST_TARGET);
         assertThat(
                         computeWithLag(
                                 Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, Double.NaN))
-                .isEqualTo(100.0);
+                .isEqualTo(LAST_TARGET);
         assertThat(
                         computeWithLag(
                                 Arrays.asList(200L, 200L),

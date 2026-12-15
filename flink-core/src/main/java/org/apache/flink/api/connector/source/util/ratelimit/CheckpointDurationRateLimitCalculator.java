@@ -25,10 +25,10 @@ import java.util.List;
 /**
  * Computes a new target source rate (records per second, across all subtasks) from a rolling window
  * of recent checkpoint durations, compared against fractions of the checkpoint interval. Below
- * {@code min} nothing is adjusted and above {@code max} the rate is throttled down immediately.
- * Within that band the average duration of the window is compared against {@code target}: above it
- * the rate is throttled down, otherwise it is ramped up. The result is always clamped to the
- * configured maximum.
+ * {@code min} the last target rate is kept, whatever throughput was observed, and above {@code max}
+ * the rate is throttled down immediately. Within that band the average duration of the window is
+ * compared against {@code target}: above it the rate is throttled down, otherwise it is ramped up.
+ * The result is always clamped to the configured maximum.
  *
  * <p>If the checkpoint interval is unknown, the fractions cannot be resolved and the average
  * duration of the more recent half of the window is compared against the older half instead: a
@@ -38,9 +38,9 @@ import java.util.List;
  *
  * <p>If the largest reported emit time lag exceeds {@value #LAGGING_THRESHOLD_MILLIS} ms, the
  * source is behind. Whenever the rate is not throttled down, including when the checkpoint duration
- * is below {@code min}, it is then ramped up {@value #LAGGING_RAMP_UP_MULTIPLIER} times as
- * strongly, so that the source catches up faster once checkpoints are healthy. Throttling is never
- * relaxed because of lag.
+ * is below {@code min} (where it is ramped up from the last target rate), it is then ramped up
+ * {@value #LAGGING_RAMP_UP_MULTIPLIER} times as strongly, so that the source catches up faster once
+ * checkpoints are healthy. Throttling is never relaxed because of lag.
  *
  * <p>The rate is scaled off the actually observed throughput rather than the previously broadcast
  * target rate, so that the adjustment reacts to reality directly instead of compounding off a value
@@ -66,6 +66,8 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
      * @param currentThroughput the current observed throughput (records/sec, summed across
      *     subtasks) to scale the adjustment off of; callers should fall back to the last target
      *     rate when no throughput has been observed yet.
+     * @param lastTargetRate the target rate (records/sec) that was set last; kept as is while the
+     *     latest checkpoint duration is below {@code min}, regardless of the observed throughput.
      * @param checkpointIntervalMillis the checkpoint interval the duration band is a fraction of;
      *     non-positive or unbounded values fall back to the trend comparison.
      * @param maxEmitTimeLagMillis the largest reported emit time lag, or {@code NaN} if unknown, in
@@ -78,6 +80,7 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
     public double computeNewRate(
             List<Long> recentDurationsMillis,
             double currentThroughput,
+            double lastTargetRate,
             long checkpointIntervalMillis,
             double maxEmitTimeLagMillis,
             DynamicRateLimitParams params) {
@@ -91,8 +94,7 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
             final long latestDurationMillis =
                     recentDurationsMillis.get(recentDurationsMillis.size() - 1);
             if (latestDurationMillis < params.getMinDurationFraction() * checkpointIntervalMillis) {
-                return clamp(
-                        lagging ? rampUp(currentThroughput, params) : currentThroughput, params);
+                return clamp(lagging ? rampUp(lastTargetRate, params) : lastTargetRate, params);
             }
             shouldThrottle =
                     latestDurationMillis
