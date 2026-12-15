@@ -40,7 +40,9 @@ import java.util.List;
  * source is behind. Whenever the rate is not throttled down, including when the checkpoint duration
  * is below {@code min} (where it is ramped up from the peak target rate), it is then ramped up
  * {@value #LAGGING_RAMP_UP_MULTIPLIER} times as strongly, so that the source catches up faster once
- * checkpoints are healthy. Throttling is never relaxed because of lag.
+ * checkpoints are healthy. Below {@code min} the ramp-up is bounded by one such step above the
+ * observed throughput, as the target would otherwise keep growing for a source that cannot use it.
+ * Throttling is never relaxed because of lag.
  *
  * <p>The rate is scaled off the actually observed throughput rather than the previously broadcast
  * target rate, so that the adjustment reacts to reality directly instead of compounding off a value
@@ -95,7 +97,11 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
             final long latestDurationMillis =
                     recentDurationsMillis.get(recentDurationsMillis.size() - 1);
             if (latestDurationMillis < params.getMinDurationFraction() * checkpointIntervalMillis) {
-                return clamp(lagging ? rampUp(peakTargetRate, params) : peakTargetRate, params);
+                return clamp(
+                        lagging
+                                ? rampUpPeak(peakTargetRate, currentThroughput, params)
+                                : peakTargetRate,
+                        params);
             }
             shouldThrottle =
                     latestDurationMillis
@@ -117,6 +123,19 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
                                 ? rampUp(currentThroughput, params)
                                 : currentThroughput * params.getRampUpFactor(),
                 params);
+    }
+
+    /**
+     * Ramps the peak target rate up, but never beyond one lagging ramp-up step above the observed
+     * throughput. The peak is not fed back by the observed throughput, so without this bound a
+     * source that cannot use the rate it is given would see the target grow on every checkpoint.
+     * The peak itself is never lowered.
+     */
+    private static double rampUpPeak(
+            double peakTargetRate, double currentThroughput, DynamicRateLimitParams params) {
+        return Math.max(
+                peakTargetRate,
+                Math.min(rampUp(peakTargetRate, params), rampUp(currentThroughput, params)));
     }
 
     private static double rampUp(double throughput, DynamicRateLimitParams params) {

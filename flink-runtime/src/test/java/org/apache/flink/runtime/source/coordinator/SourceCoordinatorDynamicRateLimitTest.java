@@ -18,7 +18,9 @@
 
 package org.apache.flink.runtime.source.coordinator;
 
+import org.apache.flink.api.connector.source.util.ratelimit.DemandAwareRateAllocator;
 import org.apache.flink.api.connector.source.util.ratelimit.DynamicRateLimitParams;
+import org.apache.flink.api.connector.source.util.ratelimit.RateLimitCalculator;
 import org.apache.flink.core.fs.AutoCloseableRegistry;
 import org.apache.flink.runtime.operators.coordination.OperatorEvent;
 import org.apache.flink.runtime.source.event.DynamicRateLimitEvent;
@@ -268,6 +270,37 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
 
             assertThat(getLatestDynamicRateLimitEvent(0).getRecordsPerSecond())
                     .isEqualTo(20.0 * 0.5);
+        }
+    }
+
+    @Test
+    void testTargetIsCappedAtConfiguredMaxEvenIfTheCalculatorExceedsIt() throws Exception {
+        try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
+            // a calculator that ignores the configured maximum
+            final RateLimitCalculator unbounded =
+                    (durations, throughput, peak, interval, lag, params) -> throughput * 1000;
+            DynamicRateLimitParams params =
+                    new DynamicRateLimitParams(
+                            true,
+                            4,
+                            100.0,
+                            0.5,
+                            1.1,
+                            0.1,
+                            0.5,
+                            0.8,
+                            DynamicRateLimitParams.DEFAULT_TREND_THROTTLE_RATIO,
+                            unbounded,
+                            new DemandAwareRateAllocator());
+            SourceCoordinator<?, ?> coordinator =
+                    getAndStartNewSourceCoordinator(params, closeableRegistry);
+            registerReader(coordinator, 0);
+
+            completeCheckpointCycle(coordinator, 1L, 5, 40, 0, 0);
+            completeCheckpointCycle(coordinator, 2L, 5, 40, 0, 0);
+
+            assertThat(getLatestDynamicRateLimitEvent(0).getRecordsPerSecond())
+                    .isLessThanOrEqualTo(100.0);
         }
     }
 

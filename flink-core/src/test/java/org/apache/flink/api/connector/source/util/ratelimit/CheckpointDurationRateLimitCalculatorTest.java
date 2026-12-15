@@ -243,8 +243,39 @@ class CheckpointDurationRateLimitCalculatorTest {
 
     @Test
     void testLagRampsUpWhenCheckpointDurationIsBelowMin() {
-        assertThat(computeWithLag(Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, LAGGING))
+        // the observed throughput is at the peak, so the peak may ramp up a full step
+        assertThat(computeWithLag(Arrays.asList(10L, 10L), 300.0, CHECKPOINT_INTERVAL_MS, LAGGING))
                 .isCloseTo(PEAK_TARGET * LAGGING_RAMP_UP, within(1e-9));
+    }
+
+    @Test
+    void testLagRampUpBelowMinIsBoundedByObservedThroughput() {
+        // 260 * 1.3 = 338 is below the 300 * 1.3 = 390 an unbounded ramp-up would give
+        assertThat(computeWithLag(Arrays.asList(10L, 10L), 260.0, CHECKPOINT_INTERVAL_MS, LAGGING))
+                .isCloseTo(260.0 * LAGGING_RAMP_UP, within(1e-9));
+    }
+
+    @Test
+    void testLagBelowMinKeepsPeakWhenSourceCannotUseTheRate() {
+        assertThat(computeWithLag(Arrays.asList(10L, 10L), 5.0, CHECKPOINT_INTERVAL_MS, LAGGING))
+                .isEqualTo(PEAK_TARGET);
+    }
+
+    @Test
+    void testRepeatedLaggingBelowMinDoesNotGrowWithoutBoundForAStuckSource() {
+        double target = PEAK_TARGET;
+        for (int i = 0; i < 50; i++) {
+            // the peak follows the target, as the source coordinator tracks it
+            target =
+                    calculator.computeNewRate(
+                            Arrays.asList(10L, 10L),
+                            50.0,
+                            target,
+                            CHECKPOINT_INTERVAL_MS,
+                            LAGGING,
+                            params());
+        }
+        assertThat(target).isEqualTo(PEAK_TARGET);
     }
 
     @Test

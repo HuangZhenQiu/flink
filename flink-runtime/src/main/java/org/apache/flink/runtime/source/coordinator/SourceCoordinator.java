@@ -865,16 +865,20 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                 Double.isNaN(observedThroughput)
                         ? currentTargetRecordsPerSecond
                         : observedThroughput;
+        // Cap by the configured maximum here as well, so that a calculator that does not clamp
+        // itself can never push the target (and thereby the peak) above it.
         final double newTargetRecordsPerSecond =
-                dynamicRateLimitParams
-                        .getRateLimitCalculator()
-                        .computeNewRate(
-                                checkpointDurationTracker.getRecentDurations(),
-                                baseline,
-                                peakTargetRecordsPerSecond,
-                                getCheckpointIntervalMillis(),
-                                getMaxEmitTimeLag(),
-                                dynamicRateLimitParams);
+                Math.min(
+                        dynamicRateLimitParams
+                                .getRateLimitCalculator()
+                                .computeNewRate(
+                                        checkpointDurationTracker.getRecentDurations(),
+                                        baseline,
+                                        peakTargetRecordsPerSecond,
+                                        getCheckpointIntervalMillis(),
+                                        getMaxEmitTimeLag(),
+                                        dynamicRateLimitParams),
+                        dynamicRateLimitParams.getMaxRecordsPerSecond());
         // A throttle down starts a new peak, otherwise the peak only ever grows.
         peakTargetRecordsPerSecond =
                 newTargetRecordsPerSecond < currentTargetRecordsPerSecond
