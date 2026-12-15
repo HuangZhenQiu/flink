@@ -36,9 +36,19 @@ public final class DynamicRateLimitParams implements Serializable {
     /** Default relative increase of checkpoint durations that triggers a throttle down. */
     public static final double DEFAULT_TREND_THROTTLE_RATIO = 0.5;
 
+    /** Marks a checkpoint interval that is not known, e.g. because checkpointing is disabled. */
+    public static final long UNKNOWN_CHECKPOINT_INTERVAL = -1L;
+
     public static final DynamicRateLimitParams DISABLED =
             new DynamicRateLimitParams(
                     false, 0, Double.MAX_VALUE, 1.0, 1.0, 0, 0, Double.MAX_VALUE);
+
+    /**
+     * The configured checkpoint interval, or {@link #UNKNOWN_CHECKPOINT_INTERVAL}. The duration
+     * band (min / target / max) is a fraction of this interval; without it the calculator falls
+     * back to comparing checkpoint durations against each other.
+     */
+    private final long checkpointIntervalMillis;
 
     private final boolean enabled;
     private final int rollingWindowSize;
@@ -133,6 +143,35 @@ public final class DynamicRateLimitParams implements Serializable {
             double trendThrottleRatio,
             RateLimitCalculator rateLimitCalculator,
             RateAllocator rateAllocator) {
+        this(
+                enabled,
+                rollingWindowSize,
+                maxRecordsPerSecond,
+                throttleDownFactor,
+                rampUpFactor,
+                minDurationFraction,
+                targetDurationFraction,
+                maxDurationFraction,
+                trendThrottleRatio,
+                rateLimitCalculator,
+                rateAllocator,
+                UNKNOWN_CHECKPOINT_INTERVAL);
+    }
+
+    private DynamicRateLimitParams(
+            boolean enabled,
+            int rollingWindowSize,
+            double maxRecordsPerSecond,
+            double throttleDownFactor,
+            double rampUpFactor,
+            double minDurationFraction,
+            double targetDurationFraction,
+            double maxDurationFraction,
+            double trendThrottleRatio,
+            RateLimitCalculator rateLimitCalculator,
+            RateAllocator rateAllocator,
+            long checkpointIntervalMillis) {
+        this.checkpointIntervalMillis = checkpointIntervalMillis;
         this.enabled = enabled;
         this.rollingWindowSize = rollingWindowSize;
         this.maxRecordsPerSecond = maxRecordsPerSecond;
@@ -204,6 +243,41 @@ public final class DynamicRateLimitParams implements Serializable {
      */
     public double getTrendThrottleRatio() {
         return trendThrottleRatio;
+    }
+
+    /**
+     * The configured checkpoint interval in milliseconds, or {@link #UNKNOWN_CHECKPOINT_INTERVAL}
+     * if checkpointing is disabled or the interval was not provided.
+     */
+    public long getCheckpointIntervalMillis() {
+        return checkpointIntervalMillis;
+    }
+
+    /**
+     * Returns a copy of these params with the given checkpoint interval, so that the duration band
+     * is resolved against it. A non-positive or unbounded value means the interval is unknown.
+     */
+    public DynamicRateLimitParams withCheckpointIntervalMillis(long checkpointIntervalMillis) {
+        final long interval =
+                checkpointIntervalMillis > 0 && checkpointIntervalMillis != Long.MAX_VALUE
+                        ? checkpointIntervalMillis
+                        : UNKNOWN_CHECKPOINT_INTERVAL;
+        if (interval == this.checkpointIntervalMillis) {
+            return this;
+        }
+        return new DynamicRateLimitParams(
+                enabled,
+                rollingWindowSize,
+                maxRecordsPerSecond,
+                throttleDownFactor,
+                rampUpFactor,
+                minDurationFraction,
+                targetDurationFraction,
+                maxDurationFraction,
+                trendThrottleRatio,
+                rateLimitCalculator,
+                rateAllocator,
+                interval);
     }
 
     /** The strategy that computes the new global target rate after each checkpoint. */

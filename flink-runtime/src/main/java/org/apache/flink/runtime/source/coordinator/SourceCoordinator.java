@@ -610,7 +610,7 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                                     .onCheckpointAborted(
                                             checkpointId,
                                             clock.absoluteTimeMillis(),
-                                            context.getCheckpointIntervalMillis())
+                                            getCheckpointIntervalMillis())
                                     .isPresent()) {
                         // a checkpoint that did not complete is a bad signal
                         recomputeDynamicRateLimit();
@@ -872,7 +872,7 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                                 checkpointDurationTracker.getRecentDurations(),
                                 baseline,
                                 peakTargetRecordsPerSecond,
-                                context.getCheckpointIntervalMillis(),
+                                getCheckpointIntervalMillis(),
                                 getMaxEmitTimeLag(),
                                 dynamicRateLimitParams);
         // A throttle down starts a new peak, otherwise the peak only ever grows.
@@ -882,6 +882,19 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                         : Math.max(peakTargetRecordsPerSecond, newTargetRecordsPerSecond);
         currentTargetRecordsPerSecond = newTargetRecordsPerSecond;
         announceDynamicRateLimit();
+    }
+
+    /**
+     * Returns the checkpoint interval the duration band is resolved against. The coordinator
+     * context reports it when it can reach the checkpoint coordinator; otherwise (as on this
+     * branch) the interval configured at job graph generation time is used. Returns a non-positive
+     * value if neither is known, in which case the calculator falls back to the duration trend.
+     */
+    private long getCheckpointIntervalMillis() {
+        final long fromContext = context.getCheckpointIntervalMillis();
+        return fromContext > 0 && fromContext != Long.MAX_VALUE
+                ? fromContext
+                : dynamicRateLimitParams.getCheckpointIntervalMillis();
     }
 
     private void handleReportedRecords(int subtask, ReportedRecordsEvent event) {

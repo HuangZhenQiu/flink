@@ -65,6 +65,54 @@ class DynamicRateLimitParamsTest {
     }
 
     @Test
+    void testCheckpointIntervalIsUnknownUnlessProvided() {
+        Configuration config = new Configuration();
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ENABLED, true);
+
+        assertThat(DynamicRateLimitParams.fromConfiguration(config).getCheckpointIntervalMillis())
+                .isEqualTo(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL);
+    }
+
+    @Test
+    void testWithCheckpointIntervalKeepsAllOtherSettings() {
+        Configuration config = new Configuration();
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ENABLED, true);
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_THROTTLE_DOWN_FACTOR, 0.7);
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO, 0.25);
+        DynamicRateLimitParams original = DynamicRateLimitParams.fromConfiguration(config);
+
+        DynamicRateLimitParams withInterval = original.withCheckpointIntervalMillis(120_000L);
+
+        assertThat(withInterval.getCheckpointIntervalMillis()).isEqualTo(120_000L);
+        assertThat(withInterval.isEnabled()).isTrue();
+        assertThat(withInterval.getThrottleDownFactor()).isEqualTo(0.7);
+        assertThat(withInterval.getTrendThrottleRatio()).isEqualTo(0.25);
+        assertThat(withInterval.getRateLimitCalculator())
+                .isSameAs(original.getRateLimitCalculator());
+        assertThat(withInterval.getRateAllocator()).isSameAs(original.getRateAllocator());
+        // the original is immutable
+        assertThat(original.getCheckpointIntervalMillis())
+                .isEqualTo(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL);
+    }
+
+    @Test
+    void testDisabledOrUnboundedCheckpointIntervalIsTreatedAsUnknown() {
+        Configuration config = new Configuration();
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ENABLED, true);
+        DynamicRateLimitParams params = DynamicRateLimitParams.fromConfiguration(config);
+
+        // -1 is what CheckpointConfig reports when checkpointing is disabled
+        assertThat(params.withCheckpointIntervalMillis(-1L).getCheckpointIntervalMillis())
+                .isEqualTo(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL);
+        assertThat(params.withCheckpointIntervalMillis(0L).getCheckpointIntervalMillis())
+                .isEqualTo(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL);
+        assertThat(
+                        params.withCheckpointIntervalMillis(Long.MAX_VALUE)
+                                .getCheckpointIntervalMillis())
+                .isEqualTo(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL);
+    }
+
+    @Test
     void testDefaultValuesAreUsedWhenEnabledWithoutOverrides() {
         Configuration config = new Configuration();
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ENABLED, true);

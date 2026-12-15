@@ -369,6 +369,72 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
         assertThat(rateAfterFlatCheckpointsWithLags(-1L, -1L)).isEqualTo(40.0 * 1.1 / NUM_SUBTASKS);
     }
 
+    @Test
+    void testKnownIntervalHoldsThePeakRateForDurationsBelowMin() throws Exception {
+        // 5.5s, 7.3s and 10s are +57% on the trend, which would throttle, but they are all below
+        // min (10% of a 2 minute interval = 12s), so the peak target rate (the initial max of
+        // 1,000,000) is held instead.
+        assertThat(rateAfterWorseningTrend(120_000L))
+                .isCloseTo(1_000_000.0 / NUM_SUBTASKS, within(1e-6));
+    }
+
+    @Test
+    void testKnownIntervalRampsUpWhenDurationsAreWithinTheBandAndBelowTarget() throws Exception {
+        // With a 30s interval the band is 3s / 9s / 15s: the latest duration (10s) is above min
+        // and below max, and the average (7.6s) is below target, so despite the worsening trend
+        // the rate is ramped up from the observed 300 records/s.
+        assertThat(rateAfterWorseningTrend(30_000L))
+                .isCloseTo(300.0 * 1.3 / NUM_SUBTASKS, within(1e-6));
+    }
+
+    @Test
+    void testUnknownIntervalFallsBackToTheTrendAndThrottles() throws Exception {
+        // The same durations without a known interval are a worsening trend of more than 50%.
+        assertThat(rateAfterWorseningTrend(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL))
+                .isCloseTo(300.0 * 0.8 / NUM_SUBTASKS, within(1e-6));
+    }
+
+    @Test
+    void testKnownIntervalThrottlesWhenDurationExceedsTheMaxFraction() throws Exception {
+        try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
+            final DynamicRateLimitParams params =
+                    new DynamicRateLimitParams(true, 3, 1000.0, 0.8, 1.3, 0.1, 0.3, 0.5)
+                            .withCheckpointIntervalMillis(120_000L);
+            final SourceCoordinator<?, ?> coordinator =
+                    getAndStartNewSourceCoordinator(params, closeableRegistry);
+            registerReader(coordinator, 0);
+
+            // Flat but slow checkpoints: 70s is above max (50% of 120s). The trend alone would
+            // see no change and ramp up.
+            completeCheckpointCycle(coordinator, 1L, 70_000L);
+            completeCheckpointCycle(coordinator, 2L, 70_000L, 100, 100, 100);
+
+            assertThat(getLatestDynamicRateLimitEvent(0).getRecordsPerSecond())
+                    .isCloseTo(300.0 * 0.8 / NUM_SUBTASKS, within(1e-6));
+        }
+    }
+
+    /**
+     * Completes checkpoints taking 5.5s, 7.3s and 10s, each with the subtasks emitting 300 records
+     * per second in total, and returns the per-subtask rate broadcast after the last one.
+     */
+    private double rateAfterWorseningTrend(long checkpointIntervalMillis) throws Exception {
+        try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
+            final DynamicRateLimitParams params =
+                    new DynamicRateLimitParams(true, 3, 1_000_000.0, 0.8, 1.3, 0.1, 0.3, 0.5)
+                            .withCheckpointIntervalMillis(checkpointIntervalMillis);
+            final SourceCoordinator<?, ?> coordinator =
+                    getAndStartNewSourceCoordinator(params, closeableRegistry);
+            registerReader(coordinator, 0);
+
+            completeCheckpointCycle(coordinator, 1L, 5_500L);
+            completeCheckpointCycle(coordinator, 2L, 7_300L, 100, 100, 100);
+            completeCheckpointCycle(coordinator, 3L, 10_000L, 100, 100, 100);
+
+            return getLatestDynamicRateLimitEvent(0).getRecordsPerSecond();
+        }
+    }
+
     /** Runs two equally slow checkpoints, the second one reporting the given lags. */
     private double rateAfterFlatCheckpointsWithLags(long lagOfSubtask0, long lagOfSubtask1)
             throws Exception {

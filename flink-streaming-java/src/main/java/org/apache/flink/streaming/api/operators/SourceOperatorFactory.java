@@ -18,6 +18,7 @@ limitations under the License.
 
 package org.apache.flink.streaming.api.operators;
 
+import org.apache.flink.annotation.VisibleForTesting;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.connector.source.Boundedness;
 import org.apache.flink.api.connector.source.Source;
@@ -115,6 +116,11 @@ public class SourceOperatorFactory<OUT> extends AbstractStreamOperatorFactory<OU
 
     public Boundedness getBoundedness() {
         return source.getBoundedness();
+    }
+
+    @VisibleForTesting
+    public DynamicRateLimitParams getDynamicRateLimitParams() {
+        return dynamicRateLimitParams;
     }
 
     public void setCoordinatorListeningID(@Nullable String coordinatorListeningID) {
