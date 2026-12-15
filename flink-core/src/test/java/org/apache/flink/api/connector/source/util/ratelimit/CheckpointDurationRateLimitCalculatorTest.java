@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.within;
 class CheckpointDurationRateLimitCalculatorTest {
 
     private static final double MAX_RECORDS_PER_SECOND = 1000.0;
-    private static final double LAST_TARGET = 300.0;
+    private static final double PEAK_TARGET = 300.0;
     private static final double THROTTLE_DOWN_FACTOR = 0.5;
     private static final double RAMP_UP_FACTOR = 1.1;
     private static final double MIN_DURATION_FRACTION = 0.1;
@@ -64,16 +64,16 @@ class CheckpointDurationRateLimitCalculatorTest {
 
     private double compute(List<Long> durations, double throughput, long intervalMs) {
         return calculator.computeNewRate(
-                durations, throughput, LAST_TARGET, intervalMs, Double.NaN, params());
+                durations, throughput, PEAK_TARGET, intervalMs, Double.NaN, params());
     }
 
     @Test
-    void testDurationBelowMinKeepsLastTargetRegardlessOfThroughput() {
+    void testDurationBelowMinKeepsPeakTargetRegardlessOfThroughput() {
         // min = 0.1 * 1000ms = 100ms; the latest duration is below it despite the rising trend.
         final List<Long> durations = Arrays.asList(10L, 10L, 50L, 50L);
-        assertThat(compute(durations, 200.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(LAST_TARGET);
-        assertThat(compute(durations, 5.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(LAST_TARGET);
-        assertThat(compute(durations, 900.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(LAST_TARGET);
+        assertThat(compute(durations, 200.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(PEAK_TARGET);
+        assertThat(compute(durations, 5.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(PEAK_TARGET);
+        assertThat(compute(durations, 900.0, CHECKPOINT_INTERVAL_MS)).isEqualTo(PEAK_TARGET);
     }
 
     @Test
@@ -185,7 +185,7 @@ class CheckpointDurationRateLimitCalculatorTest {
                         calculator.computeNewRate(
                                 durations,
                                 200.0,
-                                LAST_TARGET,
+                                PEAK_TARGET,
                                 UNKNOWN_INTERVAL_MS,
                                 Double.NaN,
                                 params(0.2)))
@@ -194,7 +194,7 @@ class CheckpointDurationRateLimitCalculatorTest {
                         calculator.computeNewRate(
                                 durations,
                                 200.0,
-                                LAST_TARGET,
+                                PEAK_TARGET,
                                 UNKNOWN_INTERVAL_MS,
                                 Double.NaN,
                                 params(1.0)))
@@ -224,7 +224,7 @@ class CheckpointDurationRateLimitCalculatorTest {
     private double computeWithLag(
             List<Long> durations, double throughput, long intervalMs, double lagMillis) {
         return calculator.computeNewRate(
-                durations, throughput, LAST_TARGET, intervalMs, lagMillis, params());
+                durations, throughput, PEAK_TARGET, intervalMs, lagMillis, params());
     }
 
     private static final double LAGGING = 120_000;
@@ -244,7 +244,7 @@ class CheckpointDurationRateLimitCalculatorTest {
     @Test
     void testLagRampsUpWhenCheckpointDurationIsBelowMin() {
         assertThat(computeWithLag(Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, LAGGING))
-                .isCloseTo(LAST_TARGET * LAGGING_RAMP_UP, within(1e-9));
+                .isCloseTo(PEAK_TARGET * LAGGING_RAMP_UP, within(1e-9));
     }
 
     @Test
@@ -269,11 +269,11 @@ class CheckpointDurationRateLimitCalculatorTest {
     @Test
     void testLagBelowThresholdOrUnknownBehavesLikeNoLag() {
         assertThat(computeWithLag(Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, 1_000))
-                .isEqualTo(LAST_TARGET);
+                .isEqualTo(PEAK_TARGET);
         assertThat(
                         computeWithLag(
                                 Arrays.asList(10L, 10L), 100.0, CHECKPOINT_INTERVAL_MS, Double.NaN))
-                .isEqualTo(LAST_TARGET);
+                .isEqualTo(PEAK_TARGET);
         assertThat(
                         computeWithLag(
                                 Arrays.asList(200L, 200L),

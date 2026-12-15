@@ -129,6 +129,11 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
     private double currentTargetRecordsPerSecond;
 
     /**
+     * The highest target rate set since the last throttle down; held while checkpoints are fast.
+     */
+    private double peakTargetRecordsPerSecond;
+
+    /**
      * Whether a rate was derived from checkpoint durations yet. Until then the target is just the
      * configured maximum, which must not override the rate a restored reader recovered itself.
      */
@@ -233,6 +238,7 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
         this.checkpointDurationTracker =
                 new CheckpointDurationTracker(dynamicRateLimitParams.getRollingWindowSize());
         this.currentTargetRecordsPerSecond = dynamicRateLimitParams.getMaxRecordsPerSecond();
+        this.peakTargetRecordsPerSecond = currentTargetRecordsPerSecond;
         if (dynamicRateLimitParams.isEnabled()) {
             LOG.info(
                     "Dynamic rate limit enabled for source {}: maxRecordsPerSecond={}, "
@@ -859,16 +865,22 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                 Double.isNaN(observedThroughput)
                         ? currentTargetRecordsPerSecond
                         : observedThroughput;
-        currentTargetRecordsPerSecond =
+        final double newTargetRecordsPerSecond =
                 dynamicRateLimitParams
                         .getRateLimitCalculator()
                         .computeNewRate(
                                 checkpointDurationTracker.getRecentDurations(),
                                 baseline,
-                                currentTargetRecordsPerSecond,
+                                peakTargetRecordsPerSecond,
                                 context.getCheckpointIntervalMillis(),
                                 getMaxEmitTimeLag(),
                                 dynamicRateLimitParams);
+        // A throttle down starts a new peak, otherwise the peak only ever grows.
+        peakTargetRecordsPerSecond =
+                newTargetRecordsPerSecond < currentTargetRecordsPerSecond
+                        ? newTargetRecordsPerSecond
+                        : Math.max(peakTargetRecordsPerSecond, newTargetRecordsPerSecond);
+        currentTargetRecordsPerSecond = newTargetRecordsPerSecond;
         announceDynamicRateLimit();
     }
 

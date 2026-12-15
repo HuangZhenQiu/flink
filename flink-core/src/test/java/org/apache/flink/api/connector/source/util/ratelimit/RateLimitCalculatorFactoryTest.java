@@ -102,7 +102,7 @@ class RateLimitCalculatorFactoryTest {
         public double computeNewRate(
                 List<Long> recentDurationsMillis,
                 double currentThroughput,
-                double lastTargetRate,
+                double peakTargetRate,
                 long checkpointIntervalMillis,
                 double maxEmitTimeLagMillis,
                 DynamicRateLimitParams params) {
