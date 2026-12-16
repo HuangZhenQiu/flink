@@ -18,7 +18,6 @@
 
 package org.apache.flink.runtime.source.coordinator;
 
-import org.apache.flink.api.connector.source.util.ratelimit.DemandAwareRateAllocator;
 import org.apache.flink.api.connector.source.util.ratelimit.DynamicRateLimitParams;
 import org.apache.flink.api.connector.source.util.ratelimit.RateLimitCalculator;
 import org.apache.flink.core.fs.AutoCloseableRegistry;
@@ -65,7 +64,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testReaderRegisteringBeforeAnyAdjustmentDoesNotReceiveTheMaxRate() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 10, 250.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(10)
+                            .maxRecordsPerSecond(250.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
 
@@ -80,7 +88,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testNewlyRegisteredReaderImmediatelyReceivesTheCurrentRate() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 10, 250.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(10)
+                            .maxRecordsPerSecond(250.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -97,7 +114,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testNoRateIsBroadcastWithoutObservedRecordRates() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 10, 100.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(10)
+                            .maxRecordsPerSecond(100.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -112,7 +138,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testAdjustmentUsesObservedThroughputRatherThanThePreviousTarget() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -135,7 +170,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testAdjustmentSumsThroughputAcrossAllReportingSubtasks() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -153,7 +197,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testRecordsReportedForTheFirstCheckpointAreUsed() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -170,7 +223,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testThroughputIsRecordsOverReportedElapsedTime() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -194,7 +256,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testReportWithoutElapsedTimeIsIgnored() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -214,7 +285,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testRecordsReportedForOtherCheckpointsAreIgnored() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -232,7 +312,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testIdleSourceDoesNotAdjustTheRate() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             for (int subtask = 0; subtask < NUM_SUBTASKS; subtask++) {
@@ -253,7 +342,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testRecordsReportedForAnAbortedCheckpointAreDropped() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -280,18 +378,17 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
             final RateLimitCalculator unbounded =
                     (durations, throughput, peak, interval, lag, params) -> throughput * 1000;
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(
-                            true,
-                            4,
-                            100.0,
-                            0.5,
-                            1.1,
-                            0.1,
-                            0.5,
-                            0.8,
-                            DynamicRateLimitParams.DEFAULT_TREND_THROTTLE_RATIO,
-                            unbounded,
-                            new DemandAwareRateAllocator());
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(100.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .rateLimitCalculator(unbounded)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -308,7 +405,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testAllocatorMovesUnusedBudgetToSaturatedSubtasks() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 300.0, 0.5, 2.0, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(300.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(2.0)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             for (int subtask = 0; subtask < NUM_SUBTASKS; subtask++) {
@@ -334,7 +440,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testFirstCheckpointAfterRestoreReportsTheRateWithoutObservedThroughput() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getRestoredAndStartedSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -352,7 +467,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testAdjustsAgainOnceThroughputIsObservedAfterRestore() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             SourceCoordinator<?, ?> coordinator =
                     getRestoredAndStartedSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -384,14 +508,14 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     @Test
     void testLaggingSubtaskRampsUpStrongerThanHealthyOnes() throws Exception {
         // flat checkpoint durations mean no throttling, so the rate ramps up
-        assertThat(rateAfterFlatCheckpointsWithLags(120_000L, -1L))
+        assertThat(rateAfterFlatCheckpointsWithLags(600_000L, -1L))
                 .isCloseTo(40.0 * (1 + 0.1 * 3) / NUM_SUBTASKS, within(1e-9));
     }
 
     @Test
     void testLargestLagAcrossSubtasksDecides() throws Exception {
-        assertThat(rateAfterFlatCheckpointsWithLags(1_000L, 120_000L))
-                .isCloseTo(rateAfterFlatCheckpointsWithLags(120_000L, 1_000L), within(1e-9))
+        assertThat(rateAfterFlatCheckpointsWithLags(1_000L, 600_000L))
+                .isCloseTo(rateAfterFlatCheckpointsWithLags(600_000L, 1_000L), within(1e-9))
                 .isCloseTo(40.0 * (1 + 0.1 * 3) / NUM_SUBTASKS, within(1e-9));
     }
 
@@ -407,7 +531,7 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
         // 5.5s, 7.3s and 10s are +57% on the trend, which would throttle, but they are all below
         // min (10% of a 2 minute interval = 12s), so the peak target rate (the initial max of
         // 1,000,000) is held instead.
-        assertThat(rateAfterWorseningTrend(120_000L))
+        assertThat(rateAfterWorseningTrend(600_000L))
                 .isCloseTo(1_000_000.0 / NUM_SUBTASKS, within(1e-6));
     }
 
@@ -431,8 +555,17 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     void testKnownIntervalThrottlesWhenDurationExceedsTheMaxFraction() throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             final DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 3, 1000.0, 0.8, 1.3, 0.1, 0.3, 0.5)
-                            .withCheckpointIntervalMillis(120_000L);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(3)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.8)
+                            .rampUpFactor(1.3)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.3)
+                            .maxDurationFraction(0.5)
+                            .build()
+                            .withCheckpointIntervalMillis(600_000L);
             final SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);
@@ -454,7 +587,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     private double rateAfterWorseningTrend(long checkpointIntervalMillis) throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             final DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 3, 1_000_000.0, 0.8, 1.3, 0.1, 0.3, 0.5)
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(3)
+                            .maxRecordsPerSecond(1_000_000.0)
+                            .throttleDownFactor(0.8)
+                            .rampUpFactor(1.3)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.3)
+                            .maxDurationFraction(0.5)
+                            .build()
                             .withCheckpointIntervalMillis(checkpointIntervalMillis);
             final SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
@@ -473,7 +615,16 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
             throws Exception {
         try (AutoCloseableRegistry closeableRegistry = new AutoCloseableRegistry()) {
             final DynamicRateLimitParams params =
-                    new DynamicRateLimitParams(true, 4, 1000.0, 0.5, 1.1, 0.1, 0.5, 0.8);
+                    DynamicRateLimitParams.builder()
+                            .enabled(true)
+                            .rollingWindowSize(4)
+                            .maxRecordsPerSecond(1000.0)
+                            .throttleDownFactor(0.5)
+                            .rampUpFactor(1.1)
+                            .minDurationFraction(0.1)
+                            .targetDurationFraction(0.5)
+                            .maxDurationFraction(0.8)
+                            .build();
             final SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);

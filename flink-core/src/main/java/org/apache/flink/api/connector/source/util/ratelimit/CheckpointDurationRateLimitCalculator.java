@@ -36,11 +36,11 @@ import java.util.List;
  * throttles the rate down, while a smaller increase, a flat or an improving trend ramps the rate
  * back up.
  *
- * <p>If the largest reported emit time lag exceeds {@value #LAGGING_THRESHOLD_MILLIS} ms, the
- * source is behind. Whenever the rate is not throttled down, including when the checkpoint duration
- * is below {@code min} (where it is ramped up from the peak target rate), it is then ramped up
- * {@value #LAGGING_RAMP_UP_MULTIPLIER} times as strongly, so that the source catches up faster once
- * checkpoints are healthy. Below {@code min} the ramp-up is bounded by one such step above the
+ * <p>If the largest reported emit time lag exceeds the configured lagging threshold, the source is
+ * behind. Whenever the rate is not throttled down, including when the checkpoint duration is below
+ * {@code min} (where it is ramped up from the peak target rate), it is then ramped up the
+ * configured lagging ramp-up multiplier times as strongly, so that the source catches up faster
+ * once checkpoints are healthy. Below {@code min} the ramp-up is bounded by one such step above the
  * observed throughput, as the target would otherwise keep growing for a source that cannot use it.
  * Throttling is never relaxed because of lag.
  *
@@ -56,12 +56,6 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
     private static final long serialVersionUID = 1L;
 
     private static final double MIN_RATE = 1.0;
-
-    /** An emit time lag above this means the source is behind and should catch up. */
-    static final double LAGGING_THRESHOLD_MILLIS = 60_000;
-
-    /** How many times stronger than the configured ramp-up a lagging source ramps up. */
-    static final double LAGGING_RAMP_UP_MULTIPLIER = 3.0;
 
     /**
      * @param recentDurationsMillis rolling window of checkpoint durations, oldest first.
@@ -87,7 +81,7 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
             long checkpointIntervalMillis,
             double maxEmitTimeLagMillis,
             DynamicRateLimitParams params) {
-        final boolean lagging = maxEmitTimeLagMillis > LAGGING_THRESHOLD_MILLIS;
+        final boolean lagging = maxEmitTimeLagMillis > params.getLaggingThresholdMillis();
         if (recentDurationsMillis.isEmpty()) {
             return clamp(currentThroughput, params);
         }
@@ -139,7 +133,8 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
     }
 
     private static double rampUp(double throughput, DynamicRateLimitParams params) {
-        return throughput * (1 + (params.getRampUpFactor() - 1) * LAGGING_RAMP_UP_MULTIPLIER);
+        return throughput
+                * (1 + (params.getRampUpFactor() - 1) * params.getLaggingRampUpMultiplier());
     }
 
     private static double clamp(double rate, DynamicRateLimitParams params) {

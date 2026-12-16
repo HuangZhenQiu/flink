@@ -66,7 +66,16 @@ public class DataStreamSourceTest {
                 env.fromSource(mockSource, WatermarkStrategy.noWatermarks(), "TestingSource");
 
         DynamicRateLimitParams override =
-                new DynamicRateLimitParams(true, 5, 1000.0, 0.5, 1.5, 0.2, 0.5, 0.8);
+                DynamicRateLimitParams.builder()
+                        .enabled(true)
+                        .rollingWindowSize(5)
+                        .maxRecordsPerSecond(1000.0)
+                        .throttleDownFactor(0.5)
+                        .rampUpFactor(1.5)
+                        .minDurationFraction(0.2)
+                        .targetDurationFraction(0.5)
+                        .maxDurationFraction(0.8)
+                        .build();
         DataStreamSource<Integer> returned = stream.withDynamicRateLimitParams(override);
 
         assertThat(returned).isSameAs(stream);
@@ -84,7 +93,16 @@ public class DataStreamSourceTest {
     @Test
     public void testCheckpointIntervalIsPassedToExplicitDynamicRateLimitParams() {
         DynamicRateLimitParams override =
-                new DynamicRateLimitParams(true, 5, 1000.0, 0.5, 1.5, 0.2, 0.5, 0.8);
+                DynamicRateLimitParams.builder()
+                        .enabled(true)
+                        .rollingWindowSize(5)
+                        .maxRecordsPerSecond(1000.0)
+                        .throttleDownFactor(0.5)
+                        .rampUpFactor(1.5)
+                        .minDurationFraction(0.2)
+                        .targetDurationFraction(0.5)
+                        .maxDurationFraction(0.8)
+                        .build();
 
         DynamicRateLimitParams params = sourceRateLimitParams(false, 60_000L, override);
 

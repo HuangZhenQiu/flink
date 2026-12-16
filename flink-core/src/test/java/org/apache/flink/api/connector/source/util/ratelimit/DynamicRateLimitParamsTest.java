@@ -50,6 +50,10 @@ class DynamicRateLimitParamsTest {
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TARGET, 0.4);
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_MAX, 0.9);
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO, 0.25);
+        config.set(
+                SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_LAGGING_THRESHOLD,
+                java.time.Duration.ofSeconds(30));
+        config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_LAGGING_RAMP_UP_MULTIPLIER, 2.0);
 
         DynamicRateLimitParams params = DynamicRateLimitParams.fromConfiguration(config);
 
@@ -62,6 +66,8 @@ class DynamicRateLimitParamsTest {
         assertThat(params.getTargetDurationFraction()).isEqualTo(0.4);
         assertThat(params.getMaxDurationFraction()).isEqualTo(0.9);
         assertThat(params.getTrendThrottleRatio()).isEqualTo(0.25);
+        assertThat(params.getLaggingThresholdMillis()).isEqualTo(30_000L);
+        assertThat(params.getLaggingRampUpMultiplier()).isEqualTo(2.0);
     }
 
     @Test
@@ -195,6 +201,55 @@ class DynamicRateLimitParamsTest {
 
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TARGET, 0.7);
         assertThatThrownBy(() -> DynamicRateLimitParams.fromConfiguration(config))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void testBuilderDefaultsAreTheOptionDefaults() {
+        DynamicRateLimitParams params = DynamicRateLimitParams.builder().build();
+
+        assertThat(params.isEnabled()).isFalse();
+        assertThat(params.getRollingWindowSize())
+                .isEqualTo(
+                        SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ROLLING_WINDOW_SIZE.defaultValue());
+        assertThat(params.getThrottleDownFactor())
+                .isEqualTo(
+                        SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_THROTTLE_DOWN_FACTOR
+                                .defaultValue());
+        assertThat(params.getLaggingThresholdMillis())
+                .isEqualTo(
+                        SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_LAGGING_THRESHOLD
+                                .defaultValue()
+                                .toMillis());
+        assertThat(params.getCheckpointIntervalMillis())
+                .isEqualTo(DynamicRateLimitParams.UNKNOWN_CHECKPOINT_INTERVAL);
+    }
+
+    @Test
+    void testToBuilderRoundTrips() {
+        DynamicRateLimitParams original =
+                DynamicRateLimitParams.builder()
+                        .enabled(true)
+                        .rampUpFactor(1.7)
+                        .laggingRampUpMultiplier(2.5)
+                        .checkpointIntervalMillis(1000L)
+                        .build();
+
+        DynamicRateLimitParams copy = original.toBuilder().build();
+
+        assertThat(copy.isEnabled()).isTrue();
+        assertThat(copy.getRampUpFactor()).isEqualTo(1.7);
+        assertThat(copy.getLaggingRampUpMultiplier()).isEqualTo(2.5);
+        assertThat(copy.getCheckpointIntervalMillis()).isEqualTo(1000L);
+    }
+
+    @Test
+    void testBuildRejectsInvalidLaggingValues() {
+        assertThatThrownBy(
+                        () -> DynamicRateLimitParams.builder().laggingThresholdMillis(-1).build())
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () -> DynamicRateLimitParams.builder().laggingRampUpMultiplier(0.5).build())
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

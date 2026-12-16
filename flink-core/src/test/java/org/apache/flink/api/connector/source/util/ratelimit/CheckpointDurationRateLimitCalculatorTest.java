@@ -18,6 +18,8 @@
 
 package org.apache.flink.api.connector.source.util.ratelimit;
 
+import org.apache.flink.configuration.SourceOptions;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -44,22 +46,21 @@ class CheckpointDurationRateLimitCalculatorTest {
             new CheckpointDurationRateLimitCalculator();
 
     private static DynamicRateLimitParams params() {
-        return params(DynamicRateLimitParams.DEFAULT_TREND_THROTTLE_RATIO);
+        return params(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO.defaultValue());
     }
 
     private static DynamicRateLimitParams params(double trendThrottleRatio) {
-        return new DynamicRateLimitParams(
-                true,
-                10,
-                MAX_RECORDS_PER_SECOND,
-                THROTTLE_DOWN_FACTOR,
-                RAMP_UP_FACTOR,
-                MIN_DURATION_FRACTION,
-                TARGET_DURATION_FRACTION,
-                MAX_DURATION_FRACTION,
-                trendThrottleRatio,
-                new CheckpointDurationRateLimitCalculator(),
-                new DemandAwareRateAllocator());
+        return DynamicRateLimitParams.builder()
+                .enabled(true)
+                .rollingWindowSize(10)
+                .maxRecordsPerSecond(MAX_RECORDS_PER_SECOND)
+                .throttleDownFactor(THROTTLE_DOWN_FACTOR)
+                .rampUpFactor(RAMP_UP_FACTOR)
+                .minDurationFraction(MIN_DURATION_FRACTION)
+                .targetDurationFraction(TARGET_DURATION_FRACTION)
+                .maxDurationFraction(MAX_DURATION_FRACTION)
+                .trendThrottleRatio(trendThrottleRatio)
+                .build();
     }
 
     private double compute(List<Long> durations, double throughput, long intervalMs) {
@@ -227,11 +228,12 @@ class CheckpointDurationRateLimitCalculatorTest {
                 durations, throughput, PEAK_TARGET, intervalMs, lagMillis, params());
     }
 
-    private static final double LAGGING = 120_000;
+    private static final double LAGGING = 600_000;
     private static final double LAGGING_RAMP_UP =
             1
                     + (RAMP_UP_FACTOR - 1)
-                            * CheckpointDurationRateLimitCalculator.LAGGING_RAMP_UP_MULTIPLIER;
+                            * SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_LAGGING_RAMP_UP_MULTIPLIER
+                                    .defaultValue();
 
     @Test
     void testLagCatchesUpFasterWhenCheckpointDurationIsHealthy() {
@@ -352,7 +354,9 @@ class CheckpointDurationRateLimitCalculatorTest {
                                 Arrays.asList(200L, 200L),
                                 100.0,
                                 CHECKPOINT_INTERVAL_MS,
-                                CheckpointDurationRateLimitCalculator.LAGGING_THRESHOLD_MILLIS))
+                                SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_LAGGING_THRESHOLD
+                                        .defaultValue()
+                                        .toMillis()))
                 .isEqualTo(100.0 * RAMP_UP_FACTOR);
     }
 }
