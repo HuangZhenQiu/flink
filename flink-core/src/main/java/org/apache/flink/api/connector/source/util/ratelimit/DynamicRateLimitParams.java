@@ -79,6 +79,11 @@ public final class DynamicRateLimitParams implements Serializable {
                 !b.enabled || b.maxRecordsPerSecond > 0,
                 "Expected max records per second > 0 but was %s",
                 b.maxRecordsPerSecond);
+        // A negative window would make the checkpoint duration tracker evict from an empty window.
+        Preconditions.checkArgument(
+                b.enabled ? b.rollingWindowSize > 0 : b.rollingWindowSize >= 0,
+                "Expected rolling window size > 0 but was %s",
+                b.rollingWindowSize);
         Preconditions.checkArgument(
                 b.throttleDownFactor > 0 && b.throttleDownFactor <= 1.0,
                 "Expected throttle-down factor in (0, 1] but was %s",

@@ -162,6 +162,18 @@ class DynamicRateLimitParamsTest {
     }
 
     @Test
+    void testNonPositiveRollingWindowSizeFails() {
+        for (int size : new int[] {-1, 0}) {
+            DynamicRateLimitParams.Builder builder =
+                    DynamicRateLimitParams.builder().enabled(true).rollingWindowSize(size);
+
+            assertThatThrownBy(builder::build)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("rolling window size");
+        }
+    }
+
+    @Test
     void testRampUpFactorBelowOneFails() {
         Configuration config = new Configuration();
         config.set(SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_ENABLED, true);
