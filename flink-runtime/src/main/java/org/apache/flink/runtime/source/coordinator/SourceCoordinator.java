@@ -865,6 +865,12 @@ public class SourceCoordinator<SplitT extends SourceSplit, EnumChkT>
                 Double.isNaN(observedThroughput)
                         ? currentTargetRecordsPerSecond
                         : observedThroughput;
+        // On a fresh run no rate was ever broadcast, so the readers still run at the rate they
+        // started with and the peak must reflect that, not the configured maximum. Otherwise the
+        // first fast checkpoint would hold the peak and jump straight to the maximum.
+        if (!dynamicRateAdjusted && !restoredFromCheckpoint && !Double.isNaN(observedThroughput)) {
+            peakTargetRecordsPerSecond = Math.min(peakTargetRecordsPerSecond, observedThroughput);
+        }
         // Cap by the configured maximum here as well, so that a calculator that does not clamp
         // itself can never push the target (and thereby the peak) above it.
         final double newTargetRecordsPerSecond =

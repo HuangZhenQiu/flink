@@ -529,10 +529,10 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
     @Test
     void testKnownIntervalHoldsThePeakRateForDurationsBelowMin() throws Exception {
         // 5.5s, 7.3s and 10s are +57% on the trend, which would throttle, but they are all below
-        // min (10% of a 2 minute interval = 12s), so the peak target rate (the initial max of
-        // 1,000,000) is held instead.
-        assertThat(rateAfterWorseningTrend(600_000L))
-                .isCloseTo(1_000_000.0 / NUM_SUBTASKS, within(1e-6));
+        // min (10% of a 2 minute interval = 12s), so the peak target rate is held instead. On a
+        // fresh run that is the rate the readers were observed to run at (300 records/s), not
+        // the configured maximum of 1,000,000 that was never broadcast.
+        assertThat(rateAfterWorseningTrend(600_000L)).isCloseTo(300.0 / NUM_SUBTASKS, within(1e-6));
     }
 
     @Test
@@ -565,7 +565,7 @@ class SourceCoordinatorDynamicRateLimitTest extends SourceCoordinatorTestBase {
                             .targetDurationFraction(0.3)
                             .maxDurationFraction(0.5)
                             .build()
-                            .withCheckpointIntervalMillis(600_000L);
+                            .withCheckpointIntervalMillis(120_000L);
             final SourceCoordinator<?, ?> coordinator =
                     getAndStartNewSourceCoordinator(params, closeableRegistry);
             registerReader(coordinator, 0);

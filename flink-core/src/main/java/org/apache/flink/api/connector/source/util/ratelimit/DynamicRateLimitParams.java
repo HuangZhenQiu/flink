@@ -73,6 +73,12 @@ public final class DynamicRateLimitParams implements Serializable {
     private final RateAllocator rateAllocator;
 
     private DynamicRateLimitParams(Builder b) {
+        // The reader's Guava limiter requires a positive rate, so reject an invalid maximum here
+        // rather than failing the task on every restart. Also rejects NaN.
+        Preconditions.checkArgument(
+                !b.enabled || b.maxRecordsPerSecond > 0,
+                "Expected max records per second > 0 but was %s",
+                b.maxRecordsPerSecond);
         Preconditions.checkArgument(
                 b.throttleDownFactor > 0 && b.throttleDownFactor <= 1.0,
                 "Expected throttle-down factor in (0, 1] but was %s",

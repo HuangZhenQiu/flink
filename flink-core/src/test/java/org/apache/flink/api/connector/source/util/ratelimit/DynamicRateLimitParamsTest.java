@@ -252,4 +252,26 @@ class DynamicRateLimitParamsTest {
                         () -> DynamicRateLimitParams.builder().laggingRampUpMultiplier(0.5).build())
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void testBuildRejectsNonPositiveMaxWhenEnabled() {
+        for (double max : new double[] {0, -1, Double.NaN}) {
+            assertThatThrownBy(
+                            () ->
+                                    DynamicRateLimitParams.builder()
+                                            .enabled(true)
+                                            .maxRecordsPerSecond(max)
+                                            .build())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("max records per second");
+        }
+        // A disabled limiter never applies the maximum, so it is not validated.
+        assertThat(
+                        DynamicRateLimitParams.builder()
+                                .enabled(false)
+                                .maxRecordsPerSecond(0)
+                                .build()
+                                .isEnabled())
+                .isFalse();
+    }
 }
