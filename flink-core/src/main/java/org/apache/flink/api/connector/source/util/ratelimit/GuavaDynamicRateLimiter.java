@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 public class GuavaDynamicRateLimiter<SplitT extends SourceSplit>
         implements DynamicRateLimiter<SplitT> {
 
-    private final Executor limiter =
+    private final Executor limiterExecutor =
             Executors.newSingleThreadExecutor(new ExecutorThreadFactory("flink-rate-limiter"));
     private final RateLimiter rateLimiter;
 
@@ -47,7 +47,8 @@ public class GuavaDynamicRateLimiter<SplitT extends SourceSplit>
 
     @Override
     public CompletionStage<Void> acquire(int numberOfEvents) {
-        return CompletableFuture.runAsync(() -> rateLimiter.acquire(numberOfEvents), limiter);
+        return CompletableFuture.runAsync(
+                () -> rateLimiter.acquire(numberOfEvents), limiterExecutor);
     }
 
     @Override

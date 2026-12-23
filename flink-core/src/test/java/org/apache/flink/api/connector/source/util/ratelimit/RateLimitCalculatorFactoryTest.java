@@ -104,7 +104,7 @@ class RateLimitCalculatorFactoryTest {
                 double currentThroughput,
                 double peakTargetRate,
                 long checkpointIntervalMillis,
-                double maxEmitTimeLagMillis,
+                double currentLagInMillis,
                 DynamicRateLimitParams params) {
             return RATE;
         }

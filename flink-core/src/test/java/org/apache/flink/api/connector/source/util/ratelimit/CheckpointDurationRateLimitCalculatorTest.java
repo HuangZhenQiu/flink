@@ -50,9 +50,13 @@ class CheckpointDurationRateLimitCalculatorTest {
     }
 
     private static DynamicRateLimitParams params(double trendThrottleRatio) {
+        return params(trendThrottleRatio, 10);
+    }
+
+    private static DynamicRateLimitParams params(double trendThrottleRatio, int windowSize) {
         return DynamicRateLimitParams.builder()
                 .enabled(true)
-                .rollingWindowSize(10)
+                .rollingWindowSize(windowSize)
                 .maxRecordsPerSecond(MAX_RECORDS_PER_SECOND)
                 .throttleDownFactor(THROTTLE_DOWN_FACTOR)
                 .rampUpFactor(RAMP_UP_FACTOR)
@@ -166,6 +170,33 @@ class CheckpointDurationRateLimitCalculatorTest {
         // improving: older half avg = 500, recent half avg = 100
         assertThat(compute(Arrays.asList(500L, 500L, 100L, 100L), 200.0, UNKNOWN_INTERVAL_MS))
                 .isEqualTo(200.0 * RAMP_UP_FACTOR);
+    }
+
+    @Test
+    void testUnknownIntervalRequiresThreeSamplesForTrendBoundedByWindowSize() {
+        final double ratio =
+                SourceOptions.SOURCE_DYNAMIC_RATE_LIMIT_TREND_THROTTLE_RATIO.defaultValue();
+        final List<Long> rising = Arrays.asList(100L, 500L);
+        // window of 10: two samples are not enough for a trend, rate follows the throughput
+        assertThat(
+                        calculator.computeNewRate(
+                                rising,
+                                200.0,
+                                PEAK_TARGET,
+                                UNKNOWN_INTERVAL_MS,
+                                Double.NaN,
+                                params(ratio, 10)))
+                .isEqualTo(200.0);
+        // window of 2: the full window is the most samples there will ever be, so use it
+        assertThat(
+                        calculator.computeNewRate(
+                                rising,
+                                200.0,
+                                PEAK_TARGET,
+                                UNKNOWN_INTERVAL_MS,
+                                Double.NaN,
+                                params(ratio, 2)))
+                .isEqualTo(200.0 * THROTTLE_DOWN_FACTOR);
     }
 
     @Test

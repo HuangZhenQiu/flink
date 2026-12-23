@@ -58,6 +58,20 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
     private static final double MIN_RATE = 1.0;
 
     /**
+     * Minimum number of samples for a meaningful trend, unless the window is configured smaller.
+     */
+    private static final int MIN_TREND_SAMPLES = 3;
+
+    /**
+     * Computes the new global target rate from the recent checkpoint durations.
+     *
+     * <p>With a known checkpoint interval, the latest duration is compared against the configured
+     * min/max fractions of the interval and the window average against the target fraction. Below
+     * min the peak target rate is held (ramped up only when lagging); above max, or when the
+     * average exceeds the target, the rate is throttled down from the observed throughput.
+     * Otherwise the rate ramps up. Without a known interval, the trend of the duration window
+     * decides between throttling down and ramping up.
+     *
      * @param recentDurationsMillis rolling window of checkpoint durations, oldest first.
      * @param currentThroughput the current observed throughput (records/sec, summed across
      *     subtasks) to scale the adjustment off of; callers should fall back to the last target
@@ -67,7 +81,7 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
      *     observed throughput.
      * @param checkpointIntervalMillis the checkpoint interval the duration band is a fraction of;
      *     non-positive or unbounded values fall back to the trend comparison.
-     * @param maxEmitTimeLagMillis the largest reported emit time lag, or {@code NaN} if unknown, in
+     * @param currentLagInMillis the largest reported emit time lag, or {@code NaN} if unknown, in
      *     which case lag has no effect.
      * @param params the configured thresholds and factors.
      * @return the new target rate (records/sec), clamped to {@code [MIN_RATE,
@@ -79,9 +93,9 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
             double currentThroughput,
             double peakTargetRate,
             long checkpointIntervalMillis,
-            double maxEmitTimeLagMillis,
+            double currentLagInMillis,
             DynamicRateLimitParams params) {
-        final boolean lagging = maxEmitTimeLagMillis > params.getLaggingThresholdMillis();
+        final boolean lagging = currentLagInMillis > params.getLaggingThresholdMillis();
         if (recentDurationsMillis.isEmpty()) {
             return clamp(currentThroughput, params);
         }
@@ -103,7 +117,10 @@ public class CheckpointDurationRateLimitCalculator implements RateLimitCalculato
                             || average(recentDurationsMillis)
                                     > params.getTargetDurationFraction() * checkpointIntervalMillis;
         } else {
-            if (recentDurationsMillis.size() < 2) {
+            // bounded by the window size so a small window can still establish a trend
+            final int requiredSamples =
+                    Math.max(2, Math.min(MIN_TREND_SAMPLES, params.getRollingWindowSize()));
+            if (recentDurationsMillis.size() < requiredSamples) {
                 // not enough data points to establish a trend
                 return clamp(currentThroughput, params);
             }
